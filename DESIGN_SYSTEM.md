@@ -115,11 +115,14 @@ white crosshair on top.
 
 ### Comment identity (page annotations, not chrome)
 Comment pins and their element highlight are magenta — `COMMENT.solid #E6208C`, tint
-`#FF8FB1`, gradient `linear-gradient(135deg,#FF8FB1,#E6208C)` (Figma node 2125:2452).
+`#FF8FB1`, gradient `linear-gradient(135deg,#FF8FB1,#E6208C)`. In Figma it is the
+`Note Pin` pair (`z3wqLduaMvdMsaTZMu9A7J`, node `38:68`), whose two states are the whole
+rule: `In panel` and `On page` draw the same mark, and the pairing is the point (D9, D39).
 This is **not** the brand gradient: the brand gradient marks the product, this marks a
-comment. It lives only on the page (pins, highlight), never in chrome — the Changes
-popover's rows are monochrome, since the pencil vs speech-bubble glyph already
-distinguishes an edit from a comment.
+comment. It lives on the page (pins, highlight) and on the one thing in chrome that stands
+for a pin — the panel row's gutter disc. **The pin picture means there is a pin** (D39):
+a note whose element is missing keeps the shape and the number but sits on
+`surface/sunken`, and a record that only ever held edits gets a pencil instead.
 
 ## Typography
 - **Special Gothic Expanded One** (`FONT.display` = `FONT.wordmark`) — wordmark,
@@ -176,24 +179,63 @@ The panel is inline-styled, so `styles.css` state rules use `!important` scoped
 
 **Source of truth:** [`src/content/overlayTokens.js`](src/content/overlayTokens.js).
 The panel is an iframe that reads `tokens.css`; the overlays render into the *host page*,
-which has no awwdits stylesheet, so they import this module instead. It mirrors
-`tokens.css` — when that changes, change this too. Nothing page-side may hand-write a
-hex or a font stack: [`overlayTokens.test.js`](src/content/overlayTokens.test.js) fails
-the build if it does. Genuine non-styling uses (e.g. comparing a page's own computed
-color to `#000000`) opt out with a `design-token-exempt` line comment.
+which has no awwdits stylesheet, so they import this module instead. Nothing page-side may
+hand-write a font stack **or any CSS colour function** —
+[`overlayTokens.test.js`](src/content/overlayTokens.test.js) fails the build if it does.
+Genuine non-styling uses (e.g. comparing a page's own computed color to `#000000`) opt out
+with a `design-token-exempt` line comment.
+
+**Colour is authored in OKLCH** (`RAMP`), not hex. The chrome neutrals lock hue at **286**
+and chroma at **0.006**; lightness is the only thing that moves, so the ramp is
+perceptually even. Every token's rendered sRGB is locked by a test — a mistyped digit is
+still a valid colour, so nothing else would catch it. Requires Chrome 111+
+(`minimum_chrome_version`). See [D21–D25](docs/design-principles.md).
+
+⚠️ `src/sidebar/tokens.css` is **still hex and still unguarded** — see
+[Q6](docs/open-questions.md).
 
 **The toolbar is canonical.** Its resting surface defines the chrome — and, since the
 canvas was lifted to meet it, the panel too. One surface, one border, no exceptions:
 
-| | Value | Token |
-|---|---|---|
-| Chrome surface — toolbar, Changes popover, comment card, tooltip, context menu | `#2D2D30` | `--background` |
-| Chrome border (the only one) | `#3E3E40` | `--border` |
-| Group divider | `#3A3A3D` | `--surface` |
-| Row / button hover | `#37373C` | `--border-weak` |
-| Active pill, count badge, keycap | `#3A3A3D` | `--surface` |
-| Input (comment composer textarea) | `#3A3A3D` | `--surface` |
-| Panel iframe backdrop | `#2D2D30` | `--background` |
+| | OKLCH | sRGB | Token |
+|---|---|---|---|
+| Chrome surface — toolbar, Edits popover, comment card, tooltip, context menu | `0.298 0.006 286` | `#2D2D30` | `COLORS.bg` |
+| Chrome border (the only one) | `0.368 0.006 286` | `#3F3F42` | `COLORS.border` |
+| Row / button hover | `0.340 0.006 286` | `#37373B` | `COLORS.hover` |
+| Engaged tool, open chip, keycap, inputs | `0.393 0.006 286` | `#454549` | `COLORS.active` |
+| Group divider | `0.400 0.006 286` | `#47474B` | `COLORS.divider` |
+| Primary text — 12.19:1 | `0.959 0.006 286` | `#F1F1F5` | `COLORS.fg` |
+| Any text under ~14px, and tool icons — 5.77:1 | `0.731 0.015 268` | `#A4A8B2` | `COLORS.label` |
+| Keyboard focus ring | = `COLORS.fg` | `#F1F1F5` | `COLORS.focusRing` |
+| Count badge | white @ 10% | — | `COLORS.badge` |
+
+**The panel added four steps to the same ramp** — same hue, same chroma, lightness is still
+the only thing that moves, and the ramp-discipline test now covers all nine:
+
+| | OKLCH | sRGB | Token |
+|---|---|---|---|
+| Below the bar — the disc for a note with no pin (D39) | `0.245 0.006 286` | `#202023` | `COLORS.sunken` |
+| Set into the bar — the empty-state page miniature | `0.270 0.006 286` | `#262629` | `COLORS.recess` |
+| The stronger border — Copy over Import, `all similar` over `this element` | `0.520 0.006 286` | `#68686C` | `COLORS.borderStrong` |
+| The picked element in the miniature (drawing only) | `0.600 0.006 286` | `#808084` | `COLORS.raised` |
+
+> `COLORS.recess` is **not** the `--surface-recess` the sidebar dropped. That one was a
+> canvas — a punched hole behind real UI, which is why it went. This one is a drawing: a
+> page seen from outside, in an illustration that is never interactive.
+
+Three more alpha roles, white over whatever is behind them. They are alpha for the reason
+`badge` is: a row lifts to `hover` under the pointer, and an opaque ground would vanish
+underneath it — `COLORS.received` (5.5%) is a message from the other side, `COLORS.group`
+(4%) the whole *Not on this page* group, `COLORS.edge` (38%) the selection outline in the
+miniature. **Provenance is a named ground, not a magenta rail** ([D38, D47](docs/design-principles.md)),
+and the ground always says it in words too: *Their reply*.
+
+**Engaged sits 0.053 above hover, and a test holds it there.** At 0.011 — where it used to
+be — "this tool is ON" and "my pointer is here" were the same picture. `COLORS.active` is
+the single knob: change it and every engaged surface follows.
+
+Shadows are tokens too (`SHADOW.toolbar` / `card` / `tooltip` / `menu` / `pin` / `panel` /
+`keycap`); they were the last raw `rgba()` in the layer.
 
 A popover is the toolbar unfolding, not a hole in the page — and the panel behind it is
 the same material again. There is no darker canvas to fall back to any more.

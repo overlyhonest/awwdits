@@ -23,10 +23,19 @@ Non-negotiables:
   costs a Web Store re-review and needs an explicit decision.
 - **Imported content is untrusted text.** Render via `textContent`, never `innerHTML`.
 - **Page-context overlays own their colour tokens.** Anything under `src/content/` must
-  import from `overlayTokens.js`; `overlayTokens.test.js` scans the directory and fails
-  the build on a hand-written hex or font-family string.
+  import from `overlayTokens.js`; `overlayTokens.test.js` scans the directory and fails the
+  build on a hand-written font family **or any CSS colour function** — hex, `rgb()`,
+  `oklch()`, all of them. It also locks every token's rendered sRGB, so a mistyped OKLCH
+  digit fails loudly instead of shipping a valid-but-wrong colour ([D21–D23](docs/design-principles.md)).
+  `src/sidebar/` is **not** covered — see [Q6](docs/open-questions.md).
 - **`COLORS.muted` and `COLORS.weak` are for icons only** (3.15:1 / 3.28:1). Any text
-  under ~14px uses `COLORS.label` or `COLORS.fg`.
+  under ~14px uses `COLORS.label` or `COLORS.fg`. **Exception:** an icon-only control that
+  carries a button label's whole meaning is held to a label's contrast too — that is why
+  the tool icons use `COLORS.label` ([D25](docs/design-principles.md)).
+- **`main` moves only through a reviewed pull request.** Branch as `feat/…` or `fix/…`.
+  A GitHub ruleset blocks direct pushes, force-pushes and deletion; `.githooks/pre-push`
+  enforces the same locally. Enable it once per clone:
+  `git config core.hooksPath .githooks` ([D35](docs/design-principles.md)).
 - **Content-script files stay logic-free.** Vitest runs in `node` with no jsdom, so
   anything DOM-touching cannot be unit-tested. Every decision a content-script file makes
   should be a call into a tested pure function.
@@ -53,6 +62,25 @@ See [docs/design-context.md](docs/design-context.md).
   `runtime.getURL`. Delete the harness afterwards.
 - Match the surrounding comment density. This codebase explains *why*, not *what*.
 
+**Extend, never re-found.** New work joins what is already there — the existing variable
+collections, the existing ramp, the existing naming, the existing components. Reuse a token
+before adding one; add to a collection before making one; instance a component before
+drawing one. This holds in the codebase and in Figma equally.
+
+**If something genuinely cannot extend, stop and say so before doing it.** Name what you
+are overriding, why the existing thing does not fit, and what it costs. An override is a
+decision for Jaseem to make, not a detail to absorb quietly — a silently-forked system is
+the exact failure this rule exists to prevent. Approved overrides get written down
+(`design-principles.md`, or a named exception in the file that states the rule).
+
+**A design is not done until the edge cases are drawn.** The happy path is the easy half.
+Before calling any surface finished, draw what happens when there is *one* of something and
+when there are *many*; when text is long enough to wrap, truncate or overflow; when a number
+reaches two digits; when a group is empty; when the data is degraded and the good fields are
+missing. Enumerate them explicitly rather than assuming the layout copes — the layout usually
+does not, and the bug is invisible until it is drawn. Keep them as real specimens on an
+**Edge Cases** page, not as prose in a component description.
+
 **Mandatory skills:**
 
 - `interface-craft` — for any visual or motion work.
@@ -61,11 +89,24 @@ See [docs/design-context.md](docs/design-context.md).
 ## What we are doing right now
 
 **Portable reviews** — the copied text carries a compressed `AWWDITS/2:` payload that
-another awwdits can import. Comments are threads; edits are proposals. Shipped into the
-working tree, unreleased.
+another awwdits can import. Comments are threads; edits are proposals. Merged to `main`
+as of 2026-07-31 (PR #1), unreleased.
 
-**Uncommitted:** as of 2026-07-31 the entire portable-review feature is in the working
-tree with nothing committed. See [docs/tasks.md](docs/tasks.md).
+**The toolbar audit** landed in the same PR: engaged state, keyboard focus, the "Edits"
+chip, and colour moved to OKLCH. See [D21–D34](docs/design-principles.md).
+
+**The changes panel** — reviewed 2026-07-31, purpose written down as index + outbox +
+lost-and-found ([D36–D47](docs/design-principles.md), and the Surfaces section of
+[docs/design-context.md](docs/design-context.md)). Designed in Figma, then built: **Phases
+0–5 are in code as of 2026-08-01** — tokens, the row, the panel, the header, the empty
+state, focus. `src/content/changesPopover.js` is now the intended design, not the old one.
+**Phase 6 — the Import and Confirm dialogs — is the one part left**
+([docs/panel-implementation-plan.md](docs/panel-implementation-plan.md)).
+
+⚠️ **Never actually run.** Everything is verified by unit tests and isolated harnesses;
+the assembled extension has still never been loaded into Chrome, and it is now on `main`.
+`chrome.storage` and strict-CSP pages are unexercised. This is the top item in
+[docs/tasks.md](docs/tasks.md) and should be cleared before any release.
 
 ## Reference
 
@@ -75,7 +116,8 @@ tree with nothing committed. See [docs/tasks.md](docs/tasks.md).
 | [docs/design-context.md](docs/design-context.md) | Product, personas, jobs, constraints |
 | [docs/design-principles.md](docs/design-principles.md) | Numbered decisions with rationale |
 | [docs/open-questions.md](docs/open-questions.md) | Unresolved, ranked by damage |
-| [docs/tasks.md](docs/tasks.md) | Now / Next / Done |
+| [docs/tasks.md](docs/tasks.md) | Now / Next / Done — plus the Figma handoff |
+| [docs/panel-implementation-plan.md](docs/panel-implementation-plan.md) | The changes panel, design → code. Phased, with the open decisions called out |
 | [docs/session-log.md](docs/session-log.md) | Timestamped trail |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | Researched-but-unscheduled problems, long form |
 | [docs/superpowers/](docs/superpowers/) | Historical plans + specs, 2026-07-16 → 07-19 |
@@ -87,10 +129,21 @@ Key modules:
 | --- | --- |
 | `src/utils/helpers/domPath.js` | The anchoring rule — `resolveAnchor` is the single primitive |
 | `src/sidebar/notes/recordOps.js` | Pure ops on the note list; `mergeReview` is the import |
+| `src/sidebar/notes/panelRow.js` | `rowShape` — what fills a row's gutter (D39) and whether scope is offered (D17) |
 | `src/sidebar/notes/reviewPayload.js` | The `AWWDITS/2:` wire format |
-| `src/content/changesPopover.js` | The changes list, sections, unplaced notes |
+| `src/content/changesPopover.js` | The changes list, sections, unplaced notes. **The only place Copy lives** |
 | `src/content/comment-overlay.js` | Pins and the thread composer |
 | `src/content/tooltip.js` | The one tooltip system — no native `title=` anywhere |
+| `src/content/overlayTokens.js` | `RAMP` — every colour as an OKLCH triple. The one knob for the engaged state is `chrome/3-engaged` |
+| `src/utils/color/oklch.js` | OKLCH → sRGB, contrast. Pure, so the token locks are testable |
+
+Elsewhere:
+
+| Where | What |
+| --- | --- |
+| Figma `z3wqLduaMvdMsaTZMu9A7J` | The toolbar as real components + variables. `surface/engaged` retunes the engaged state everywhere |
+| `.github/workflows/ci.yml` | Tests + build on every push and PR |
+| `.githooks/pre-push` | The same checks locally; refuses a push to `main` |
 
 ## Session close
 

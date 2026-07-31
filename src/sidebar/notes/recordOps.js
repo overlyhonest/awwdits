@@ -45,6 +45,12 @@ export function threadOf(record) {
   return text ? [{ id: 'm0-' + shortHash(recordKey(record)), text, at: record.updatedAt || 0 }] : [];
 }
 
+// Read a record's edits. The mirror of threadOf, and the reason it exists is the same:
+// callers should ask a function rather than reach for a field that may be absent.
+export function editsOf(record) {
+  return (record && record.edits) || [];
+}
+
 // Messages and edits merged into one time-ordered list for display.
 // Array.prototype.sort is stable, so entries sharing an `at` keep insertion order
 // (messages before edits) rather than shuffling between renders.

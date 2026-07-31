@@ -10,6 +10,7 @@ import { checkContrast } from '../utils/analyzers/contrastChecker.js';
 import { buildSelector } from '../utils/extractors/styleExtractor.js';
 import { buildPath, anchorRef, resolveAnchor } from '../utils/helpers/domPath.js';
 import { hasOwnText } from '../utils/helpers/elementText.js';
+import { compactColors } from '../utils/helpers/colorHelpers.js';
 import { initCommentOverlay, setComments, openComposerFor, pulsePin, closeEditors, refreshComposerThread } from './comment-overlay.js';
 import { initToolbar } from './toolbar.js';
 import { computeHeldTool, resolveEffective, commitOnUse } from './toolMode.js';
@@ -581,7 +582,9 @@ function handleSidebarMessage(e) {
       if (el && e.data.property) {
         // Convert camelCase → kebab-case so setProperty works correctly
         const kebab = e.data.property.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`);
-        const before = getComputedStyle(el).getPropertyValue(kebab).trim();
+        // Compacted at capture, not at render: `before` travels into the payload and the
+        // text export too, and `#555555` is what a developer would type either way.
+        const before = compactColors(getComputedStyle(el).getPropertyValue(kebab).trim());
         // Measure the rendered box, not the computed property: min-*/max-* clamp
         // the used value, so the property can change while the element does not.
         const axis = kebab === 'height' ? 'height' : 'width';

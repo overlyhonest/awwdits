@@ -42,6 +42,44 @@ The receiver has neither.
 - When a note arrives for something that no longer exists, I want to understand what it
   was about and answer it, so the conversation doesn't dead-end.
 
+## Surfaces
+
+The jobs above are split across five floating surfaces ([D34](design-principles.md)).
+*Which* surface owns a job is the thing most easily got wrong — the jobs were written down
+long before this was.
+
+| Surface | Owns |
+| --- | --- |
+| Pins + composer | Reading a note in place, answering it. **The detail view.** |
+| Edit panel | Changing a value; capturing before/after |
+| Changes popover ("Edits") | The home for comments — index, outbox, lost-and-found |
+
+**The changes popover is the index. The page is the detail.**
+
+**The core job is two things: house every comment, and get you to one.** A pin can be
+off-screen, behind an overlay, or inside a scrolled container — the list is how you find it
+and travel to it. For the reviewer that means reaching a note that is hard to see. For the
+receiver it is the route through the whole review: see what is there, then visit each one.
+
+**A row is a target you choose, so it has to be recognisable.** The handle is the note
+itself — people remember what they wrote, not which element it hung on — then its number,
+which matches the pin ([D9](design-principles.md)). Naming the element does not help: the
+receiver has not seen this page before and does not know its copy or its components.
+
+Two more jobs land here because nowhere else can hold them:
+
+- **The outbox.** Copy lives here and nowhere else so that you have to look at the list
+  before sending — verification as a feature ([D27](design-principles.md)). Deleting
+  something you don't want to send is part of this, but incidental; it is not why the
+  screen exists.
+- **The lost-and-found.** The only surface that can show a note whose element is missing;
+  without a pin they would be invisible. Which is why this is also the only place that
+  describes a note in human terms ([D5–D7](design-principles.md)) — there, the description
+  is all that is left.
+
+**What it is not:** where you read a full thread or answer it. That happens at the pin
+([D8](design-principles.md)).
+
 ## Constraints
 
 - **No network. Ever.** Reviews travel through the user's clipboard. This is a privacy
@@ -60,8 +98,11 @@ The receiver has neither.
 
 ## Not doing
 
-- Multi-user accounts, or names on comments. Provenance is "yours" vs "theirs" — a
-  magenta rail — and nothing more.
+- Multi-user accounts, or names on comments. Provenance is "yours" vs "theirs" and nothing
+  more — a side, never a person.
+  *2026-07-31: this used to specify a magenta rail as the mechanism. Dropped — in review,
+  the rail did not read as provenance to anyone, including its author. The rule is the
+  distinction, not the mark that carries it.*
 - Light mode.
 - Anything that requires a server.
 - Mobile / narrow-viewport review — the panels sit inside the viewport being reviewed.
