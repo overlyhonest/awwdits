@@ -1,7 +1,7 @@
 import { rgbToHex } from '../utils/helpers/colorHelpers.js';
 import { hasOwnText } from '../utils/helpers/elementText.js';
 import { checkContrast } from '../utils/analyzers/contrastChecker.js';
-import { ACCENT, COLORS, FONT, SIZE, WEIGHT, ensureOverlayFonts } from './overlayTokens.js';
+import { ACCENT, COLORS, FONT, SHADOW, SIZE, WEIGHT, ensureOverlayFonts } from './overlayTokens.js';
 
 const MENU_ID = 'awwdits-ctx';
 let menuEl = null;
@@ -42,7 +42,7 @@ function ensureMenu() {
     'line-height:1.7',
     `color:${COLORS.fg}`,
     'pointer-events:none',
-    'box-shadow:0 8px 32px rgba(0,0,0,0.45)',
+    `box-shadow:${SHADOW.menu}`,
     'min-width:180px',
     'max-width:260px',
     'opacity:0',

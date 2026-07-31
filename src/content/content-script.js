@@ -8,15 +8,19 @@ import { extractElementStyles } from '../utils/extractors/styleExtractor.js';
 import { calculateHealthScore } from '../utils/analyzers/healthScorer.js';
 import { checkContrast } from '../utils/analyzers/contrastChecker.js';
 import { buildSelector } from '../utils/extractors/styleExtractor.js';
-import { buildPath, findByPath, locateElement } from '../utils/helpers/domPath.js';
+import { buildPath, anchorRef, resolveAnchor } from '../utils/helpers/domPath.js';
 import { hasOwnText } from '../utils/helpers/elementText.js';
-import { initCommentOverlay, setComments, openComposerFor, pulsePin, closeEditors } from './comment-overlay.js';
+import { initCommentOverlay, setComments, openComposerFor, pulsePin, closeEditors, refreshComposerThread } from './comment-overlay.js';
 import { initToolbar } from './toolbar.js';
 import { computeHeldTool, resolveEffective, commitOnUse } from './toolMode.js';
 import { initChangesPopover } from './changesPopover.js';
+import { initPasteReview } from './pasteReview.js';
+import { showPickHint, hidePickHint } from './pickHint.js';
 import { formatAll } from '../sidebar/notes/exportNotes.js';
-import { COLORS } from './overlayTokens.js';
-import { captureForEdit } from '../utils/resolve/elementContext.js';
+import { appendPayload } from '../sidebar/notes/reviewPayload.js';
+import { recordKey } from '../sidebar/notes/recordOps.js';
+import { COLORS, SHADOW } from './overlayTokens.js';
+import { captureForEdit, captureForComment } from '../utils/resolve/elementContext.js';
 import { currentPageState } from '../utils/resolve/pageState.js';
 import { detectClamp } from '../utils/helpers/sizeClamp.js';
 
@@ -47,10 +51,11 @@ function injectGoogleFont(fontFamily) {
 let sidebarFrame = null;
 let isOpen = false;
 let activeMode = 'none';
-let pendingPinFocus = null; // {selector, path, comment} queued until the panel signals SIDEBAR_READY
+let pendingPinFocus = null; // {selector, path} queued until the panel signals SIDEBAR_READY
 
 let toolbar = null;         // { setActiveTool, setChangesCount, setChipOpen, chipEl, ... }
 let changesPopover = null;  // { open, close, toggle, isOpen }
+let pasteReview = null;     // { open, close, isOpen }
 let changeRecords = [];     // latest records from the panel's CHANGES_SUMMARY
 let pendingCommentPick = false; // Comment tool armed: the next plain click comments
 let committedTool = 'none';     // the mode the toolbar pill shows (= realized effective tool)
@@ -92,7 +97,7 @@ function injectSidebar() {
   iframe.allow = 'clipboard-write'; // let the panel copy inspected values to the clipboard
   // panelBg (not COLORS.bg): this is the panel's canvas showing through, not chrome.
   iframe.style.cssText = `width:100%;height:${PANEL_HEIGHT}px;border:none;background:${COLORS.panelBg};border-radius:16px;display:block;` +
-    'box-shadow:0 8px 32px rgba(0,0,0,0.18),0 2px 8px rgba(0,0,0,0.10)';
+    `box-shadow:${SHADOW.panel}`;
   container.appendChild(iframe);
   document.body.appendChild(container);
   sidebarFrame = iframe;
@@ -107,7 +112,8 @@ function injectSidebar() {
     onComment: () => setStickyTool(stickyTool === 'comment' ? 'none' : 'comment'),
     onMeasure: () => setStickyTool(stickyTool === 'measure' ? 'none' : 'measure'),
     onToggleChanges: () => { changesPopover.toggle(changeRecords); toolbar.setChipOpen(changesPopover.isOpen()); },
-    onCopy: copyChanges,
+    // No onCopy: the toolbar has no Copy button. Copying lives in the changes popover,
+    // so you see the list you are about to send before you send it.
     onClose: () => { removeSidebar(); isOpen = false; },
   });
 
@@ -115,11 +121,32 @@ function injectSidebar() {
     getAnchor: () => toolbar.chipEl,
     onSelectRecord: (rec) => selectRecord(rec),
     onCopy: copyChanges,
+    onPaste: openPasteReview,
     onClearAll: () => postToSidebar(MESSAGES.CLEAR_ALL_CHANGES, {}),
     onDeleteRecord: (rec) => postToSidebar(MESSAGES.DELETE_RECORD, { selector: rec.selector, path: rec.path }),
     onDeleteEdit: (rec, property) => postToSidebar(MESSAGES.DELETE_EDIT, { selector: rec.selector, path: rec.path, property }),
-    onDeleteComment: (rec) => postToSidebar(MESSAGES.DELETE_COMMENT, { selector: rec.selector, path: rec.path }),
+    onDeleteMessage: (rec, messageId) => postToSidebar(MESSAGES.DELETE_MESSAGE, { selector: rec.selector, path: rec.path, messageId }),
     onSetScope: (rec, scope) => postToSidebar(MESSAGES.SET_SCOPE, { selector: rec.selector, path: rec.path, scope }),
+    // Answering a note whose element is gone. Rides the same COMMENT_SAVED path a
+    // composer reply does — `context` is omitted deliberately: there's no element to
+    // capture from, and addMessage only merges a truthy fragment, so leaving it out
+    // preserves the sender's locator, which is the only description this note has left.
+    onReply: (rec, text, { id, at }) => postToSidebar(MESSAGES.COMMENT_SAVED, {
+      selector: rec.selector, path: rec.path, label: rec.label || rec.selector, text, id, at,
+    }),
+    onPointAtElement: (rec) => startReanchor(rec),
+  });
+
+  pasteReview = initPasteReview({
+    getUrl: () => window.location.href,
+    onImport: (payload) => {
+      postToSidebar(MESSAGES.IMPORT_REVIEW, { records: payload.records, url: payload.url, at: payload.at });
+      // Show what landed — a bumped chip count alone is thin feedback for an action
+      // that just added a dozen notes to the page.
+      changesPopover.close();
+      changesPopover.open(changeRecords);
+      toolbar.setChipOpen(true);
+    },
   });
 
   window.addEventListener('message', handleSidebarMessage);
@@ -212,30 +239,99 @@ function startPanelDrag(startScreenX, startScreenY) {
   window.addEventListener('blur', onUp);
 }
 
-// Re-select an element from a changes-popover row (local — same context).
+// Re-select an element from a changes-popover row.
+//
+// The lookup is the SAME rule that decided which section the row is in
+// (domPath.resolveAnchor). It used to be a loose one — no strict mode, no text check —
+// so a row could scroll to and select a plausible-looking wrong element, which is exactly
+// what strict anchoring exists to prevent. Returning false tells the popover the element
+// vanished between render and click, so it stays open and re-files the row instead of
+// blinking shut for no visible reason.
 function selectRecord(rec) {
-  const el = locateElement(rec.selector, rec.path);
-  if (!el) { postToSidebar(MESSAGES.SELECT_NOT_FOUND, { selector: rec.selector }); return; }
+  const el = resolveAnchor(anchorRef(rec));
+  if (!el) return false;
   selectElement(el);
   el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   pulsePin(rec.selector, rec.path);
+  return true;
+}
+
+// --- Re-anchoring a note whose element is gone ---
+// The popover closes first: it's 340px of chrome sitting over the page you're about to
+// point at, and its own outside-click handler would eat the pick click.
+let pendingReanchorKey = null;
+
+function startReanchor(rec) {
+  pendingReanchorKey = recordKey(rec);
+  changesPopover.close();
+  toolbar.setChipOpen(false);
+  showPickHint('Click the element this note belongs to');
+  setArmed(true);   // hover highlight without requiring a modifier
+}
+
+function cancelReanchor(reopen = true) {
+  if (!pendingReanchorKey) return false;
+  pendingReanchorKey = null;
+  hidePickHint();
+  setArmed(false);
+  if (reopen) { changesPopover.open(changeRecords); toolbar.setChipOpen(true); }
+  return true;
+}
+
+function finishReanchor(el) {
+  const key = pendingReanchorKey;
+  pendingReanchorKey = null;
+  hidePickHint();
+  setArmed(false);
+  let context;
+  try { context = captureForComment(el); } catch { context = undefined; }
+  postToSidebar(MESSAGES.REANCHOR_NOTE, {
+    key,
+    selector: buildSelector(el),
+    path: buildPath(el),
+    label: buildSelector(el),
+    context,
+  });
+  changesPopover.open(changeRecords);
+  toolbar.setChipOpen(true);
 }
 
 // Copy the tracked changes (LLM-friendly text, full CSS paths) to the clipboard,
 // without opening the panel. changeRecords is the latest CHANGES_SUMMARY payload.
-function copyChanges() {
+//
+// The readable text is exactly what it always was; appendPayload adds a machine-readable
+// trailer so the same message can be pasted back into another awwdits and restored. The
+// trailer is added HERE, not inside formatAll — formatAll's contract is prose.
+// Async because the trailer is compressed. The clipboard write was already a promise, so
+// nothing about the user-visible timing changes; a failure at any step still falls back
+// to the execCommand path rather than leaving the user with nothing on the clipboard.
+async function copyChanges() {
   if (!changeRecords.length) return;
   const date = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
   const pageState = currentPageState(date);
-  const text = formatAll(changeRecords, pageState);
+  const readable = formatAll(changeRecords, pageState);
+  let text = readable;
+  try { text = await appendPayload(readable, changeRecords, pageState); }
+  catch { /* the prose is the product — hand it over even if the trailer can't be built */ }
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      await navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
     } else {
       fallbackCopy(text);
     }
   } catch { fallbackCopy(text); }
 }
+// Take a review in. The dialog owns parsing/preview; opening it closes the popover so
+// the two never fight over the outside-click dismissal (and so the dialog gets room —
+// the popover also tears itself down on every CHANGES_SUMMARY, which would nuke a
+// half-typed paste).
+function openPasteReview() {
+  if (!pasteReview) return;
+  if (changesPopover) changesPopover.close();
+  if (toolbar) toolbar.setChipOpen(false);
+  pasteReview.open();
+}
+
 function fallbackCopy(text) {
   const ta = document.createElement('textarea');
   ta.value = text;
@@ -253,6 +349,7 @@ function removeSidebar() {
     sidebarFrame = null;
   }
   if (changesPopover) { changesPopover.close(); changesPopover = null; }
+  if (pasteReview) { pasteReview.close(); pasteReview = null; }
   if (toolbar) { toolbar.destroy(); toolbar = null; }
   changeRecords = [];
   pendingCommentPick = false;
@@ -275,10 +372,13 @@ function removeSidebar() {
 // in. When the panel has to be opened first, the focus is deferred to
 // SIDEBAR_READY (the panel isn't listening for ELEMENT_SELECTED until then).
 function focusCommentedElement(entry) {
-  const el = locateElement(entry.selector, entry.path);
+  // The same rule that placed the pin (domPath.resolveAnchor) — the entry carries
+  // `received`/`snippet` for exactly this, so the click can't land somewhere the pin isn't.
+  const el = resolveAnchor(anchorRef(entry));
   if (!el) return;
   // Re-opening a comment (pin click) shows the composer only — not the inspect panel.
-  openComposerFor(el, entry.comment || '');
+  // The composer resolves the element's own thread via getRecord, so nothing is passed in.
+  openComposerFor(el);
 }
 
 function handlePinClick(entry) {
@@ -399,6 +499,13 @@ function handleSidebarMessage(e) {
       initCommentOverlay({
         onSave: payload => postToSidebar(MESSAGES.COMMENT_SAVED, payload),
         onPinClick: handlePinClick,
+        onEditMessage: p => postToSidebar(MESSAGES.EDIT_MESSAGE, p),
+        onDeleteMessage: p => postToSidebar(MESSAGES.DELETE_MESSAGE, p),
+        onDeleteEdit: p => postToSidebar(MESSAGES.DELETE_EDIT, p),
+        // The composer reads an element's thread from the panel's latest broadcast,
+        // so opening it on an already-commented element continues the conversation
+        // instead of starting a blank one.
+        getRecord: t => changeRecords.find(r => recordKey(r) === recordKey(t)) || null,
       });
       scanPage();
       // Arm the inspector immediately — no "Start Inspecting" step. No tool is
@@ -446,19 +553,6 @@ function handleSidebarMessage(e) {
       if (target !== current) selectElement(target);
       break;
     }
-    case MESSAGES.SELECT_BY_SELECTOR: {
-      let target = null;
-      try { target = document.querySelector(e.data.selector); } catch { target = null; }
-      if (!target) target = findByPath(e.data.path);
-      if (target) {
-        selectElement(target);
-        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        pulsePin(e.data.selector);
-      } else {
-        postToSidebar(MESSAGES.SELECT_NOT_FOUND, { selector: e.data.selector });
-      }
-      break;
-    }
     case MESSAGES.PANEL_DRAG_START:
       startPanelDrag(e.data.screenX, e.data.screenY);
       break;
@@ -471,7 +565,11 @@ function handleSidebarMessage(e) {
     case MESSAGES.CHANGES_SUMMARY:
       changeRecords = e.data.records || [];
       if (toolbar) toolbar.setChangesCount(e.data.count || 0);
-      if (changesPopover && changesPopover.isOpen()) { changesPopover.close(); changesPopover.open(changeRecords); }
+      // update(), not close+open: the popover can hold a caret now (the reply box on an
+      // unplaced note), and it defers the rebuild rather than yanking it out mid-word.
+      if (changesPopover && changesPopover.isOpen()) changesPopover.update(changeRecords);
+      // The panel is the source of truth for threads; an open composer follows it.
+      refreshComposerThread(changeRecords);
       break;
     case MESSAGES.OPEN_COMMENT_COMPOSER: {
       const el = getSelectedElement();
@@ -593,6 +691,20 @@ chrome.runtime.onMessage.addListener((message) => {
   }
 });
 
+// Re-anchor pick: while "Point at element" is pending, the next click on the page names
+// the note's new home. Registered FIRST of the module-load listeners so it wins the click
+// outright — setArmed(true) only turns on the hover highlight, it does nothing to the
+// selector's own click path, which would otherwise also select the element and open the
+// inspector. stopImmediatePropagation is what actually claims it.
+document.addEventListener('click', (e) => {
+  if (!isOpen || !pendingReanchorKey) return;
+  const t = e.target;
+  if (!t || (t.closest && (t.closest('#awwdits-sidebar-container') || t.closest('#awwdits-toolbar') || t.closest('#awwdits-changes-pop') || t.closest('#awwdits-paste-review') || t.closest('#awwdits-comments') || t.closest('#awwdits-mark-menu')))) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  finishReanchor(t);
+}, true);
+
 // Commit-on-use: a held tool that does something becomes the sticky tool, so releasing the
 // key leaves you in the tool you just used instead of snapping back to the previous one —
 // which would re-light its pill and clear the selection you just made. Registered above the
@@ -601,7 +713,7 @@ chrome.runtime.onMessage.addListener((message) => {
 document.addEventListener('click', (e) => {
   if (!isOpen || heldTool === 'none') return;
   const t = e.target;
-  if (!t || (t.closest && (t.closest('#awwdits-sidebar-container') || t.closest('#awwdits-toolbar') || t.closest('#awwdits-changes-pop') || t.closest('#awwdits-comments') || t.closest('#awwdits-mark-menu')))) return;
+  if (!t || (t.closest && (t.closest('#awwdits-sidebar-container') || t.closest('#awwdits-toolbar') || t.closest('#awwdits-changes-pop') || t.closest('#awwdits-paste-review') || t.closest('#awwdits-comments') || t.closest('#awwdits-mark-menu')))) return;
   const next = commitOnUse(heldTool, stickyTool);
   if (next === stickyTool) return;
   stickyTool = next;
@@ -619,7 +731,7 @@ document.addEventListener('click', (e) => {
   const plainPick = pendingCommentPick && !e.metaKey && !e.ctrlKey && !e.altKey;
   if (!gesture && !plainPick) return;
   const t = e.target;
-  if (!t || (t.closest && (t.closest('#awwdits-sidebar-container') || t.closest('#awwdits-comments') || t.closest('#awwdits-toolbar') || t.closest('#awwdits-changes-pop') || t.closest('#awwdits-mark-menu')))) return;
+  if (!t || (t.closest && (t.closest('#awwdits-sidebar-container') || t.closest('#awwdits-comments') || t.closest('#awwdits-toolbar') || t.closest('#awwdits-changes-pop') || t.closest('#awwdits-paste-review') || t.closest('#awwdits-mark-menu')))) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   // Comment mode is sticky (pendingCommentPick stays); commenting does NOT select
@@ -649,6 +761,10 @@ function onToolKey(e) {
     if (heldTool !== 'none' || curMod || curShift || xHeld) { curMod = curShift = xHeld = false; heldTool = 'none'; applyEffectiveTool(); }
     return;
   }
+  // Escape out of a pending re-anchor pick and RETURN — otherwise the same keypress
+  // would also clear the sticky tool, so cancelling a pick would silently drop you out
+  // of whatever tool you were in.
+  if (e.type === 'keydown' && e.key === 'Escape' && cancelReanchor()) { e.preventDefault(); return; }
   curMod = e.metaKey || e.ctrlKey;
   curShift = e.shiftKey;
   if (e.type === 'keydown' && e.key === 'Escape') stickyTool = 'none'; // sticky tool → idle

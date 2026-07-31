@@ -11,74 +11,166 @@
 // The TOOLBAR IS CANONICAL. Its resting surface defines the chrome; every other
 // floating surface matches it exactly. Values mirror src/sidebar/tokens.css — when
 // that file changes, change this one.
+//
+// ── Colour is authored in OKLCH ───────────────────────────────────────────────
+// Every value below is a [L, C, H] triple, not a hex string. The point is that a ramp
+// can actually BE a ramp: the chrome neutrals lock hue at 286 and chroma at 0.006 and
+// move only lightness, so the steps are perceptually even. The old hand-picked hex held
+// hue steady but let chroma wander 0.0034 → 0.0087 with no pattern — invisible by eye,
+// obvious once measured.
+//
+// The cost of authoring in OKLCH is that a typo is still a valid colour: 0.393 and 0.939
+// both parse and only one is right. So overlayTokens.test.js locks the converted sRGB of
+// every token. Change a number and the suite prints the exact hex you moved from and to.
+// Never "fix" that test by updating its expectations — update it only when you MEAN to
+// move a colour.
+//
+// Requires Chrome 111+ for oklch() — pinned via minimum_chrome_version in manifest.json.
+import { oklch, oklchToHex } from '../utils/color/oklch.js';
+
+// ── The ramp ──────────────────────────────────────────────────────────────────
+// Exported so tests can assert on the numbers rather than on formatted strings.
+// Chrome neutrals: hue 286, chroma 0.006, L is the only thing that moves.
+export const RAMP = {
+  // chrome — one hue, one chroma, five lightnesses
+  bar:      [0.298, 0.006, 286],   // the bar and every floating surface
+  hover:    [0.340, 0.006, 286],   // pointer is over a control
+  border:   [0.368, 0.006, 286],   // the one chrome border
+  divider:  [0.400, 0.006, 286],   // hairline between groups
+  engaged:  [0.393, 0.006, 286],   // a tool is ON
+
+  // ink
+  fg:       [0.959, 0.006, 286],   // primary text
+  label:    [0.731, 0.015, 268],   // any text under ~14px, and resting tool icons
+  muted:    [0.5756, 0.0179, 266.19],
+  weak:     [0.5858, 0.0178, 266.19],
+
+  // accents — hues preserved exactly from the shipped palette
+  info:            [0.574, 0.1946, 257.9],
+  infoBadge:       [0.4704, 0.1559, 257.92],
+  warning:         [0.774, 0.143, 77],
+  warningBadge:    [0.5078, 0.108, 73.3],
+  success:         [0.648, 0.1603, 148.5],
+  successBadge:    [0.522, 0.1403, 146.94],
+  destructive:     [0.625, 0.2015, 28.2],
+  danger:          [0.7449, 0.1269, 25.83],
+
+  // comment identity
+  commentSolid:    [0.614, 0.2377, 354.8],
+  commentTint:     [0.779, 0.1394, 1.41],
+
+  white:    [1, 0, 0],
+  black:    [0, 0, 0],
+};
+
+const c = (name, alpha = 1) => oklch(...RAMP[name], alpha);
 
 // ── Chrome ────────────────────────────────────────────────────────────────────
 // One surface, one border. Every floating overlay uses these — no exceptions.
 export const COLORS = {
-  bg: '#2d2d30',      // --background        all floating chrome AND the panel canvas
-  border: '#3e3e40',  // --border            the only chrome border
-  divider: '#3a3a3d', // --surface           hairline between groups; lighter than bg so it reads
+  bg: c('bar'),           // --background        all floating chrome AND the panel canvas
+  border: c('border'),    // --border            the only chrome border
+  divider: c('divider'),  // hairline between groups; lighter than bg so it actually reads
 
   // The panel iframe's backdrop. Same value as `bg` now that the canvas was lifted to
   // meet the toolbar, but kept separate because it tracks the panel's `--background`.
-  panelBg: '#2d2d30',
+  panelBg: c('bar'),
 
-  // Text. Contrast is measured against `bg` (#2d2d30) — respect the split below.
-  fg: '#f1f1f3',      // --foreground        primary text                 12.17:1
-  label: '#a4a8b2',   // --foreground-label  ANY text under ~14px          5.77:1 (AA)
-  muted: '#747984',   // --foreground-muted  icons/glyphs ONLY             3.15:1 (AA-large)
-  weak: '#777c87',    // --foreground-weak   resting icons ONLY            3.28:1 (AA-large)
+  // Text. Contrast is measured against `bg` — respect the split below.
+  fg: c('fg'),            // --foreground        primary text                 12.19:1
+  label: c('label'),      // --foreground-label  ANY text under ~14px          5.77:1 (AA)
+  muted: c('muted'),      // --foreground-muted  icons/glyphs ONLY             3.15:1 (AA-large)
+  weak: c('weak'),        // --foreground-weak   legacy resting icons ONLY     3.28:1 (AA-large)
 
-  hover: '#37373c',   // --border-weak       button/row hover
-  active: '#3a3a3d',  // --surface           selected tool, keycap, INPUTS
+  hover: c('hover'),      // button/row hover
+  // Engaged tool / open chip / keycap / inputs. Sits 0.053 L above `hover`; it used to sit
+  // 0.011 above, which made "a tool is ON" and "my mouse is here" the same picture. The
+  // separation is enforced by a test — see overlayTokens.test.js.
+  active: c('engaged'),
 
-  // The count badge sits *inside* the Changes chip, so it must stay legible against
-  // three different backdrops: the bar at rest, `hover`, and `active` when the popover
-  // is open. An opaque value can't — #3a3a3d on `hover` (#37373c) is a 3/255 delta, and
-  // on `active` it vanishes outright. Alpha-white composites over whatever is behind it
-  // and keeps its contrast in every state.
-  badge: 'rgba(255,255,255,.10)',
+  // The count badge sits *inside* the chip, so it must stay legible against three
+  // different backdrops: the bar at rest, `hover`, and `active` when the popover is open.
+  // An opaque value can't. Alpha-white composites over whatever is behind it.
+  badge: oklch(...RAMP.white, 0.10),
 
-  danger: '#f28b82',        // --destructive-foreground
-  dangerMuted: 'rgba(232,69,58,0.16)', // --destructive-muted
+  danger: c('danger'),                          // --destructive-foreground
+  dangerMuted: oklch(...RAMP.destructive, 0.16),
+
+  // Backdrop behind a modal overlay (the paste-review dialog). Dark enough to push the
+  // host page back without hiding it — you should still see the page you're annotating.
+  scrim: oklch(...RAMP.black, 0.45),
+
+  // Keyboard focus. White, because it is the one value in the chrome that never means
+  // state — an accent ring would be read as "selected". Never remove without replacing:
+  // before this existed, tabbing through the toolbar showed nothing at all.
+  focusRing: c('fg'),
+};
+
+// ── Elevation ────────────────────────────────────────────────────────────────
+// Shadows live here for the same reason colours do: three overlays render the same
+// card, and keeping the triplet in one place is what stops them drifting apart one
+// shadow at a time.
+const shadowInk = (a) => oklch(...RAMP.black, a);
+export const SHADOW = {
+  toolbar: `0 16px 40px -12px ${shadowInk(0.7)},0 2px 8px ${shadowInk(0.4)}`,
+  card: `0 26px 64px -18px ${shadowInk(0.85)}`,
+  tooltip: `0 12px 32px -10px ${shadowInk(0.75)},0 2px 8px ${shadowInk(0.4)}`,
+  keycap: `inset 0 1px 0 ${oklch(...RAMP.white, 0.07)},0 1px 1.5px ${shadowInk(0.35)}`,
+  menu: `0 8px 32px ${shadowInk(0.45)}`,
+  pin: `0 2px 10px ${shadowInk(0.28)}`,
+  // The panel iframe sits against the host page rather than floating over it, so it is
+  // deliberately the shallowest of the set.
+  panel: `0 8px 32px ${shadowInk(0.18)},0 2px 8px ${shadowInk(0.1)}`,
+};
+
+// ── Surfaces ─────────────────────────────────────────────────────────────────
+// The floating-card chrome, as a ready-to-use cssText fragment. Three overlays
+// (comment composer, changes popover, paste dialog) all render the same card.
+// Each fragment ends in `;` so it concatenates cleanly with per-overlay geometry.
+export const SURFACE = {
+  card: `background:${COLORS.bg};border:1px solid ${COLORS.border};border-radius:14px;` +
+    `box-shadow:${SHADOW.card};box-sizing:border-box;`,
 };
 
 // `muted`/`weak` fail WCAG AA for normal-size text on `bg` (3.15:1 / 3.28:1). They are
 // for icons and large glyphs only. Any text under ~14px uses `label` or `fg`.
+//
+// The toolbar's three tool icons used to sit on `weak` and read as disabled. They carry a
+// button's whole meaning with no text label, so they are held to a label's contrast and
+// use `label` instead. `weak` remains for genuinely secondary glyphs.
 
 // ── Accents (data findings: hover / selected / measure) ───────────────────────
-// Hues come from tokens.css (--info-solid, --warning-solid, --success-solid,
-// --destructive-solid). The `*Badge` shades are darker variants of the SAME hue,
-// added because the solids cannot carry white text — --warning-solid is 2.08:1 and
-// --success-solid 3.06:1 against white. Each badge shade clears 4.5:1.
+// The `*Badge` shades are darker variants of the SAME hue, added because the solids
+// cannot carry white text — warning is 2.08:1 and success 3.06:1 against white.
+// Each badge shade clears 4.5:1, asserted in the token test.
 export const ACCENT = {
-  info: '#1a73e8',            // --info-solid          selected element
-  infoMuted: 'rgba(26,115,232,0.10)',
-  infoBadge: '#1557b0',       // --info-badge          white text 6.95:1
+  info: c('info'),                              // selected element
+  infoMuted: oklch(...RAMP.info, 0.10),
+  infoBadge: c('infoBadge'),                    // white text 6.95:1
 
-  warning: '#e8a838',         // --warning-solid       hovered element
-  warningMuted: 'rgba(232,168,56,0.10)',
-  warningBadge: '#8a5a00',    // --warning-badge       white text 5.93:1
+  warning: c('warning'),                        // hovered element
+  warningMuted: oklch(...RAMP.warning, 0.10),
+  warningBadge: c('warningBadge'),              // white text 5.93:1
 
-  success: '#34a853',         // --success-solid       measure target
-  successMuted: 'rgba(52,168,83,0.10)',
-  successBadge: '#1e7e34',    // --success-badge       white text 5.14:1
+  success: c('success'),                        // measure target
+  successMuted: oklch(...RAMP.success, 0.10),
+  successBadge: c('successBadge'),              // white text 5.14:1
 
-  destructive: '#e8453a',     // --destructive-solid   measurement rules
+  destructive: c('destructive'),                // measurement rules
 
-  onAccent: '#ffffff',        // text on any *Badge fill — not a theme role
+  onAccent: c('white'),                         // text on any *Badge fill — not a theme role
 };
 
 // ── Comment identity ─────────────────────────────────────────────────────────
-// Pins and their element highlight. Magenta is deliberate (Figma comment convention,
-// design node 2125:2452) and is NOT the brand gradient — the brand gradient marks the
-// product, this marks a comment. Kept as its own identity, now tokenized.
+// Pins and their element highlight. Magenta is deliberate (Figma comment convention)
+// and is NOT the brand gradient — the brand gradient marks the product, this marks a
+// comment.
 export const COMMENT = {
-  solid: '#e6208c',
-  tint: '#ff8fb1',
-  muted: 'rgba(230,32,140,0.08)',
-  gradient: 'linear-gradient(135deg,#ff8fb1 0%,#e6208c 100%)',
-  onPin: '#ffffff', // the pin's index numeral, on the gradient
+  solid: c('commentSolid'),
+  tint: c('commentTint'),
+  muted: oklch(...RAMP.commentSolid, 0.08),
+  gradient: `linear-gradient(135deg,${c('commentTint')} 0%,${c('commentSolid')} 100%)`,
+  onPin: c('white'), // the pin's index numeral, on the gradient
 };
 
 // ── Type ─────────────────────────────────────────────────────────────────────
@@ -96,6 +188,10 @@ export const SIZE = { sm: '11px', md: '12px', base: '13px' };
 // Loaded weights, page-context. Special Gothic faces ship a single Regular, so ANY
 // weight other than 400 on them renders synthetic-bold. JetBrains Mono has 400/500/600.
 export const WEIGHT = { regular: 400, medium: 500, semibold: 600 };
+
+// Resolved sRGB for a token, for the rare caller that needs a real hex (canvas APIs
+// that predate oklch, and the tests). Not for styling — style with the tokens above.
+export const hexOf = (name) => oklchToHex(...RAMP[name]);
 
 // ── Font loading ─────────────────────────────────────────────────────────────
 // The overlays live in the host page, which has no awwdits stylesheet. Idempotent —

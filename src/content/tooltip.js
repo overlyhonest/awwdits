@@ -5,10 +5,13 @@
 // as tactile keycap chips. Fonts (Special Gothic / JetBrains Mono) are injected by the
 // toolbar, so the tooltip inherits them for free.
 //
-// attachTooltip(el, spec) — spec: { label, keys?: string[], click?: boolean }
+// attachTooltip(el, spec) — spec: { label, detail?, keys?: string[], click?: boolean }
 //   keys render as chips (e.g. ['⌘','⇧']); click appends a "+ click" hint.
+//   detail is a second, quieter line for the consequence of an action — "Pasting the same
+//   review again will bring it back". Native `title=` had to cram that into one run of
+//   text; splitting it means the label stays scannable and the caveat still gets said.
 
-import { COLORS, FONT, SIZE, WEIGHT } from './overlayTokens.js';
+import { COLORS, FONT, SHADOW, SIZE, WEIGHT } from './overlayTokens.js';
 
 const TIP_ID = 'awwdits-tooltip';
 const Z = 2147483647;
@@ -19,7 +22,8 @@ const reduceMotion = () => {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 };
 
-let tip = null, label = null, shortcut = null, showTimer = null;
+let tip = null, label = null, detail = null, shortcut = null, showTimer = null;
+const MAX_WIDTH = 240;   // a detail line wraps rather than running off the viewport
 
 function ensureTip() {
   if (tip) return tip;
@@ -29,14 +33,20 @@ function ensureTip() {
     `position:fixed;left:0;top:0;z-index:${Z};pointer-events:none;opacity:0;` +
     `display:flex;flex-direction:column;gap:5px;align-items:flex-start;` +
     `padding:8px 10px;border-radius:10px;background:${COLORS.bg};border:1px solid ${COLORS.border};` +
-    'box-shadow:0 12px 32px -10px rgba(0,0,0,.75),0 2px 8px rgba(0,0,0,.4);' +
+    `box-shadow:${SHADOW.tooltip};` +
     `font:${SIZE.md} ${FONT.sans};color:${COLORS.fg};white-space:nowrap;` +
     (reduceMotion() ? '' : 'transform:translateY(3px);transition:opacity .13s ease,transform .13s ease');
 
   // No positive tracking — the system tracks −1.5%, so letter-spacing is left to inherit.
   label = document.createElement('div');
-  label.style.cssText = `font:${SIZE.md} ${FONT.sans};color:${COLORS.fg};line-height:1`;
+  label.style.cssText = `font:${SIZE.md} ${FONT.sans};color:${COLORS.fg};line-height:1.25`;
   tip.appendChild(label);
+
+  // COLORS.label, not muted — muted is icons-only, and this is 11px text that has to be
+  // readable or it shouldn't be here at all.
+  detail = document.createElement('div');
+  detail.style.cssText = `font:${SIZE.sm}/1.45 ${FONT.sans};color:${COLORS.label};white-space:normal`;
+  tip.appendChild(detail);
 
   shortcut = document.createElement('div');
   shortcut.style.cssText = 'display:flex;align-items:center;gap:5px';
@@ -56,7 +66,7 @@ function keycap(txt) {
   k.style.cssText =
     'display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;' +
     `border-radius:5px;background:${COLORS.active};border:1px solid ${COLORS.border};` +
-    'box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 1.5px rgba(0,0,0,.35);' +
+    `box-shadow:${SHADOW.keycap};` +
     `font:${WEIGHT.medium} ${SIZE.sm} ${FONT.mono};color:${COLORS.fg};line-height:1`;
   return k;
 }
@@ -84,7 +94,23 @@ function renderShortcut(keys, click) {
 function showFor(target, spec) {
   ensureTip();
   label.textContent = spec.label || '';
+
+  // A tooltip with no detail stays a single tight line — it must not inherit the wrapping
+  // width, or a two-word label would sit in a 240px box.
+  const hasDetail = !!spec.detail;
+  detail.textContent = hasDetail ? spec.detail : '';
+  detail.style.display = hasDetail ? 'block' : 'none';
+  tip.style.whiteSpace = hasDetail ? 'normal' : 'nowrap';
+  tip.style.maxWidth = hasDetail ? MAX_WIDTH + 'px' : 'none';
+
   renderShortcut(spec.keys, spec.click);
+
+  // The overlays share the top of the stacking order, and whichever was appended last
+  // wins a tie. The popover is destroyed and re-appended constantly, so the tooltip has
+  // to move itself back to the end or it renders behind the thing it describes.
+  if (tip.parentNode !== document.body || tip !== document.body.lastElementChild) {
+    document.body.appendChild(tip);
+  }
 
   // Measure while hidden, then place. Below the target by default; flip above near the
   // viewport bottom. Centered on the target, clamped to the viewport.
@@ -133,5 +159,5 @@ export function destroyTooltip() {
   showTimer = null;
   window.removeEventListener('scroll', hide, true);
   window.removeEventListener('resize', hide, true);
-  if (tip) { tip.remove(); tip = null; label = null; shortcut = null; }
+  if (tip) { tip.remove(); tip = null; label = null; detail = null; shortcut = null; }
 }
