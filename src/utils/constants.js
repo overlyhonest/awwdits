@@ -18,8 +18,6 @@ export const MESSAGES = {
   CLEAR_SELECTION: 'AWWDITS_CLEAR_SELECTION',
   CHANGE_APPLIED: 'AWWDITS_CHANGE_APPLIED',
   CHANGES_CLEARED: 'AWWDITS_CHANGES_CLEARED',
-  SELECT_BY_SELECTOR: 'AWWDITS_SELECT_BY_SELECTOR',
-  SELECT_NOT_FOUND: 'AWWDITS_SELECT_NOT_FOUND',
   RENDER_COMMENTS: 'AWWDITS_RENDER_COMMENTS',
   OPEN_COMMENT_COMPOSER: 'AWWDITS_OPEN_COMMENT_COMPOSER',
   COMMENT_SAVED: 'AWWDITS_COMMENT_SAVED',
@@ -28,7 +26,16 @@ export const MESSAGES = {
   EXPORT_NOTES: 'AWWDITS_EXPORT_NOTES',
   DELETE_RECORD: 'AWWDITS_DELETE_RECORD',
   DELETE_EDIT: 'AWWDITS_DELETE_EDIT',
-  DELETE_COMMENT: 'AWWDITS_DELETE_COMMENT',
+  // Per-message ops on an element's comment thread. These replace the old
+  // DELETE_COMMENT (whole-comment) message — deleting an entire thread is covered
+  // by DELETE_RECORD's group trash.
+  DELETE_MESSAGE: 'AWWDITS_DELETE_MESSAGE',
+  EDIT_MESSAGE: 'AWWDITS_EDIT_MESSAGE',
+  // A review pasted in from another awwdits instance: { records, url, at }.
+  IMPORT_REVIEW: 'AWWDITS_IMPORT_REVIEW',
+  // Point a note that couldn't be placed at the element it actually belongs to:
+  // { key, selector, path, label, context }. `key` is the identity it had before.
+  REANCHOR_NOTE: 'AWWDITS_REANCHOR_NOTE',
   SET_SCOPE: 'AWWDITS_SET_SCOPE',
   PANEL_DRAG_START: 'AWWDITS_PANEL_DRAG_START',
 };

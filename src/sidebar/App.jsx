@@ -3,8 +3,9 @@ import { MESSAGES } from '../utils/constants.js';
 import InspectZone from './components/Inspect/InspectZone.jsx';
 import { FONT, COLOR } from './components/redesign/tokens.js';
 import { IconGripVertical, IconPencil, IconCheck, IconMessage, IconCaretRight, XIcon } from './components/redesign/icons.jsx';
-import { upsertEdit, setComment as setCommentOp, clearEdits, removeEmpty, findRecord, removeEdit, removeRecord, recordKey, setScope } from './notes/recordOps.js';
+import { upsertEdit, addMessage, editMessage, removeMessage, mergeReview, threadOf, clearEdits, removeEmpty, findRecord, removeEdit, removeRecord, recordKey, setScope, reanchorRecord } from './notes/recordOps.js';
 import { loadNotes, saveNotes } from './notes/notesStorage.js';
+import { numberNotes } from './notes/noteNumbers.js';
 
 function App() {
   const [selectedElement, setSelectedElement] = useState(null);
@@ -73,8 +74,11 @@ function App() {
           setNotes(prev => removeEmpty(clearEdits(prev, recordKey(e.data.data))));
           break;
         case MESSAGES.COMMENT_SAVED: {
-          const { selector, path, label, text, context } = e.data.data;
-          setNotes(prev => removeEmpty(setCommentOp(prev, { selector, path, label, context }, text)));
+          // Appends to the element's thread — never overwrites. `id`/`at` are minted
+          // by the composer so an optimistically-rendered reply reconciles by id
+          // instead of appearing twice.
+          const { selector, path, label, text, context, id, at } = e.data.data;
+          setNotes(prev => removeEmpty(addMessage(prev, { selector, path, label, context }, text, { id, at })));
           break;
         }
         case MESSAGES.CLEAR_ALL_CHANGES:
@@ -86,11 +90,22 @@ function App() {
         case MESSAGES.DELETE_EDIT:
           setNotes(prev => removeEmpty(removeEdit(prev, recordKey(e.data.data), e.data.data.property)));
           break;
-        case MESSAGES.DELETE_COMMENT:
-          setNotes(prev => removeEmpty(setCommentOp(prev, { selector: e.data.data.selector, path: e.data.data.path, label: e.data.data.selector }, '')));
+        case MESSAGES.DELETE_MESSAGE:
+          setNotes(prev => removeEmpty(removeMessage(prev, recordKey(e.data.data), e.data.data.messageId)));
+          break;
+        case MESSAGES.EDIT_MESSAGE:
+          setNotes(prev => removeEmpty(editMessage(prev, recordKey(e.data.data), e.data.data.messageId, e.data.data.text)));
+          break;
+        case MESSAGES.IMPORT_REVIEW:
+          // One line is the whole import: the persist effect writes it to storage and
+          // the broadcast effect re-renders the pins and the changes list for free.
+          setNotes(prev => removeEmpty(mergeReview(prev, e.data.data?.records || [])));
           break;
         case MESSAGES.SET_SCOPE:
           setNotes(prev => setScope(prev, recordKey(e.data.data), e.data.data.scope));
+          break;
+        case MESSAGES.REANCHOR_NOTE:
+          setNotes(prev => reanchorRecord(prev, e.data.data?.key, e.data.data));
           break;
       }
     }
@@ -117,10 +132,24 @@ function App() {
     // numbers them stably: the first annotation is always [1]. NOT recency-sorted, which
     // made the newest jump to [1].
     const shown = removeEmpty(notes);
+    // One numbering for both surfaces (noteNumbers), so a note that can't be placed keeps
+    // its number instead of silently renumbering the pins after it. The changes popover
+    // shows the same number, which is what explains the gap on the page.
+    const numbers = numberNotes(shown);
     postToContent(MESSAGES.RENDER_COMMENTS, {
       comments: shown
-        .filter(n => n.comment && n.comment.trim())
-        .map(n => ({ selector: n.selector, path: n.path, comment: n.comment })),
+        .filter(n => threadOf(n).length > 0)
+        // `received`/`snippet` travel with the pin so the overlay can anchor an
+        // imported note strictly — a note pinned to the wrong element on the dev's
+        // differently-shaped DOM is worse than one that visibly didn't land.
+        .map(n => ({
+          selector: n.selector,
+          path: n.path,
+          thread: threadOf(n),
+          received: !!n.received,
+          snippet: n.context?.locator?.text || '',
+          number: numbers.get(recordKey(n)),
+        })),
     });
     postToContent(MESSAGES.CHANGES_SUMMARY, { count: shown.length, records: shown });
   }, [notes, postToContent]);
@@ -131,10 +160,10 @@ function App() {
     return { selector: el.selector, path: el.path || [], label: el.selector };
   }, [selectedElement]);
 
-  const currentComment = (() => {
+  const currentThreadCount = (() => {
     const t = currentTarget();
     const rec = t && findRecord(notes, recordKey(t));
-    return rec?.comment || '';
+    return threadOf(rec).length;
   })();
 
   const handleClearSelection = useCallback(() => {
@@ -234,9 +263,9 @@ function App() {
           {selectedElement && !editMode && (
             <button
               onClick={() => postToContent(MESSAGES.OPEN_COMMENT_COMPOSER)}
-              title={currentComment ? 'Edit comment' : 'Add comment'}
+              title={currentThreadCount ? `Comments (${currentThreadCount})` : 'Add comment'}
               className="awd-iconbtn"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0, color: currentComment ? COLOR.foreground : COLOR.foregroundMuted }}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0, color: currentThreadCount ? COLOR.foreground : COLOR.foregroundMuted }}
             >
               {/* Always the filled glyph (the design system's variant); the
                   has-comment state reads from colour above, not the icon. */}

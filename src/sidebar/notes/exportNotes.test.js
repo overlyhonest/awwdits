@@ -310,3 +310,50 @@ describe('formatRecord — scope', () => {
     expect(formatRecord(rec, 1)).toBe('## [1] button.x\n    color: a → b');
   });
 });
+
+describe('formatRecord — threads', () => {
+  // Every other test in this file passes a legacy `comment: '...'` record. That they
+  // still pass is the point: threadOf reads both shapes, so the plain-text export never
+  // had to change for the thread model.
+  it('renders a single-message thread exactly like the old single comment', () => {
+    const legacy = formatRecord({ selector: 'button.cta', comment: 'tighten padding', edits: [] }, 1);
+    const thread = formatRecord({ selector: 'button.cta', thread: [{ id: 'a', text: 'tighten padding', at: 1 }], edits: [] }, 1);
+    expect(thread).toBe(legacy);
+    expect(thread).toBe('## [1] button.cta\n    Comment: "tighten padding"');
+  });
+
+  it('renders a multi-message thread as a numbered, oldest-first block', () => {
+    const out = formatRecord({
+      selector: 'button.cta',
+      thread: [
+        { id: 'a', text: 'padding feels tight', at: 1 },
+        { id: 'b', text: 'that is the 12px token — want 16?', at: 2 },
+        { id: 'c', text: 'yes, 16', at: 3 },
+      ],
+      edits: [],
+    }, 1);
+    expect(out).toBe('## [1] button.cta\n    Comments (3, oldest first):\n'
+      + '      1. "padding feels tight"\n      2. "that is the 12px token — want 16?"\n      3. "yes, 16"');
+  });
+
+  it('never leaks provenance — a received message reads the same as your own', () => {
+    const out = formatRecord({
+      selector: 'a.x',
+      thread: [{ id: 'a', text: 'mine', at: 1 }, { id: 'b', text: 'theirs', at: 2, received: true }],
+      edits: [],
+    }, 1);
+    expect(out).not.toContain('received');
+    expect(out).toBe('## [1] a.x\n    Comments (2, oldest first):\n      1. "mine"\n      2. "theirs"');
+  });
+
+  it('drops blank messages rather than emitting empty quotes', () => {
+    const out = formatRecord({ selector: 'a.x', thread: [{ id: 'a', text: '  ', at: 1 }, { id: 'b', text: 'real', at: 2 }], edits: [] }, 1);
+    expect(out).toBe('## [1] a.x\n    Comment: "real"');
+  });
+
+  it('emits the layout context block for a thread, as it did for a comment', () => {
+    const rec = { selector: 'div.row', thread: [{ id: 'a', text: 'hi', at: 1 }], edits: [],
+      context: { layout: { display: 'flex', flexDirection: 'row' } } };
+    expect(formatRecord(rec, 1)).toContain('      layout:    display:flex; flex-direction:row');
+  });
+});

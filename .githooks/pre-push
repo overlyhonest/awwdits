@@ -1,0 +1,63 @@
+#!/bin/sh
+# Runs before anything leaves your machine. Same two checks CI runs, but you find
+# out in seconds instead of after a round trip to GitHub.
+#
+# Enable once per clone (already done on this machine):
+#     git config core.hooksPath .githooks
+#
+# To push anyway — a work-in-progress branch, a docs-only typo:
+#     git push --no-verify
+#
+# Refusing to push to main is deliberate. main should only ever move through a
+# merged pull request, so that CI has had a chance to say no first.
+
+remote="$1"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main)
+      echo "✗ Direct push to main blocked."
+      echo "  Open a pull request instead — that is what gets CI to check it."
+      echo "  Genuinely need to? git push --no-verify"
+      exit 1
+      ;;
+  esac
+done
+
+# GUI clients (GitHub Desktop, Tower, an IDE) launch hooks without your shell's PATH,
+# so node is often simply not found. Look in the usual places before giving up, and if
+# it still isn't there, let the push through with a warning rather than blocking on
+# something the user cannot act on — CI will run the same checks server-side anyway.
+for dir in "$HOME/.local/bin" /opt/homebrew/bin /usr/local/bin \
+           "$HOME/.nvm/versions/node/$(ls -1 "$HOME/.nvm/versions/node" 2>/dev/null | tail -1)/bin"; do
+  [ -d "$dir" ] && case ":$PATH:" in *":$dir:"*) ;; *) PATH="$dir:$PATH" ;; esac
+done
+export PATH
+
+if ! command -v npx >/dev/null 2>&1; then
+  echo "⚠ node/npx not found — skipping local checks."
+  echo "  CI will still run the tests and the build on GitHub."
+  exit 0
+fi
+
+echo "→ running tests before push…"
+if ! npx vitest run >/tmp/awwdits-prepush.log 2>&1; then
+  echo "✗ Tests failed. Not pushing."
+  tail -30 /tmp/awwdits-prepush.log
+  echo ""
+  echo "  Full output: /tmp/awwdits-prepush.log"
+  echo "  Push anyway: git push --no-verify"
+  exit 1
+fi
+
+echo "→ building…"
+if ! npm run build >>/tmp/awwdits-prepush.log 2>&1; then
+  echo "✗ Build failed. Not pushing."
+  tail -30 /tmp/awwdits-prepush.log
+  echo ""
+  echo "  Push anyway: git push --no-verify"
+  exit 1
+fi
+
+echo "✓ tests and build passed"
+exit 0
