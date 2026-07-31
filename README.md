@@ -35,6 +35,11 @@ Open with `Alt+Shift+A`. Hold `Cmd` (or `Ctrl`) and click an element to inspect 
 Tweak the CSS and every change is tracked as a before and after pair. Comments and changes
 persist per page URL.
 
+Each element gets a thread, not a single comment. Click its pin to see every message and
+every style edit made to it, in order, with a reply box underneath. `Enter` sends,
+`Shift+Enter` is a newline. Closing the composer never sends — your draft is kept for
+when you come back.
+
 ![Editing an element's CSS](docs/images/edit.png)
 
 Hold `X` and click two elements to measure the gap between them. Awwdits draws both
@@ -83,6 +88,45 @@ it. Everything degrades: no design tokens, no framework, or plain HTML falls bac
 selector and the plain before to after.
 
 ![The changes popover](docs/images/changes.png)
+
+## Handing a review to someone else
+
+That same copied text is also a portable review. At the end of it sits one `AWWDITS/2:…`
+line — a compact, compressed, machine-readable copy of the notes above it. It stays short
+even for a long review: fifty notes take under 900 characters.
+
+Send the whole message however you like. Whoever receives it opens awwdits on the same page,
+hits **Import comments** in the changes popover, pastes, and imports:
+
+- Their page gets the same pins, threads, and proposed style edits.
+- **Their page is not visually altered** — imported edits are listed as a proposal, never applied.
+- Imported messages carry a magenta rail, so their own notes stay distinguishable from yours.
+- They reply in the thread, copy, and send it back. Pasting the same review twice does nothing.
+
+It works across machines and across origins — a review taken on staging imports onto
+`localhost` fine. Imported notes are anchored strictly and checked against the text that was
+annotated, so one that can't be placed with confidence is never pinned to the wrong element.
+
+### When the element is gone
+
+By the time a review lands, the thing it was about may have been deleted or rebuilt. Those
+notes gather under **Not on this page** in the changes popover, and each says what it was
+about rather than where it used to sit in the DOM:
+
+```
+button · “Create new app”
+was <AppCard> · AppCard.jsx:42 · testid=create-app-btn
+```
+
+From there you can read the thread, **Reply** — your answer travels back with the next Copy —
+or hit **Point at element** and click where the thing actually moved to. A note re-places
+itself on its own if its element comes back, so a reload undoes nothing. Your own notes join
+the group too, when the page changes under them.
+
+Each note keeps a fixed number, so the gap in the pins on the page is explained by the same
+number appearing on its row here.
+
+Nothing leaves your machine to make this work: the review travels in your own clipboard.
 
 ## Shortcuts
 

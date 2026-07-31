@@ -4,6 +4,13 @@
 // (token → leaf, with sources), page/element theme, and layout context for comments.
 // Everything degrades — a record with no context renders as heading + comment + plain edits.
 // Pure: no DOM. The page context (url/theme/date) is passed in by the (DOM-having) caller.
+//
+// A record's comment is a thread (see recordOps). A single message renders exactly as
+// it always did; two or more render as a numbered, oldest-first block. Provenance
+// (`received`) is deliberately NOT emitted — the flag is local to each browser, so
+// printing it would tell the original author their own words were "received".
+import { threadOf } from './recordOps.js';
+
 const CORNERS = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
 
 export function formatAll(records, pageState = null) {
@@ -42,11 +49,16 @@ export function formatRecord(record, index, pageMode = null) {
     lines.push(`    theme:  ${ctx.theme.mode}  (via ${ctx.theme.carrier} on ${ctx.theme.carrierSelector})`);
   }
 
-  const comment = record.comment && record.comment.trim();
-  if (comment) lines.push(`    Comment: "${comment}"`);
+  const msgs = threadOf(record).map(m => (m.text || '').trim()).filter(Boolean);
+  if (msgs.length === 1) {
+    lines.push(`    Comment: "${msgs[0]}"`);
+  } else if (msgs.length > 1) {
+    lines.push(`    Comments (${msgs.length}, oldest first):`);
+    msgs.forEach((text, i) => lines.push(`      ${i + 1}. "${text}"`));
+  }
 
   // Comment context block (only meaningful for commented elements).
-  if (comment && ctx.layout) lines.push(...formatCommentContext(ctx));
+  if (msgs.length && ctx.layout) lines.push(...formatCommentContext(ctx));
 
   // Edits, with 4-corner collapse and per-edit chain blocks.
   lines.push(...formatEdits(record.edits || [], ctx.chains || {}));

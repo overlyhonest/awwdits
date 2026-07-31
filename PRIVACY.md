@@ -18,6 +18,19 @@ browser's local extension storage (`chrome.storage.local`):
 This data stays in your browser profile. It is not uploaded, synced to a server,
 or shared. Removing the extension, or clearing its storage, deletes it.
 
+## Sharing a review
+
+Awwdits can hand a review to someone else. When you press **Copy**, the text placed on
+your clipboard includes a compact, machine-readable copy of the same notes — your
+comments, your proposed CSS changes, and short snippets of the page's own text used to
+locate the annotated elements. Pasting that text into another awwdits restores the review
+there.
+
+This travels **entirely through your own clipboard, and through whatever you choose to
+send it with**. Awwdits does not upload it and never sees it, and importing needs no
+clipboard permission — you paste into a box yourself. Note that the copied text contains
+content from the page you reviewed, so send it only to people who should see that page.
+
 ## What Awwdits does *not* do
 
 - It does **not** collect, transmit, or sell any personal information.

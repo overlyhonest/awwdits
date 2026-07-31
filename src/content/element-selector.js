@@ -266,6 +266,7 @@ function isSidebar(el) {
     el.closest('#awwdits-comments') ||
     el.closest('#awwdits-toolbar') ||
     el.closest('#awwdits-changes-pop') ||
+    el.closest('#awwdits-paste-review') ||
     el.closest('#awwdits-mark-menu')
   ));
 }
