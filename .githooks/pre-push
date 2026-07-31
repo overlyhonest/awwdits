@@ -24,6 +24,22 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   esac
 done
 
+# GUI clients (GitHub Desktop, Tower, an IDE) launch hooks without your shell's PATH,
+# so node is often simply not found. Look in the usual places before giving up, and if
+# it still isn't there, let the push through with a warning rather than blocking on
+# something the user cannot act on — CI will run the same checks server-side anyway.
+for dir in "$HOME/.local/bin" /opt/homebrew/bin /usr/local/bin \
+           "$HOME/.nvm/versions/node/$(ls -1 "$HOME/.nvm/versions/node" 2>/dev/null | tail -1)/bin"; do
+  [ -d "$dir" ] && case ":$PATH:" in *":$dir:"*) ;; *) PATH="$dir:$PATH" ;; esac
+done
+export PATH
+
+if ! command -v npx >/dev/null 2>&1; then
+  echo "⚠ node/npx not found — skipping local checks."
+  echo "  CI will still run the tests and the build on GitHub."
+  exit 0
+fi
+
 echo "→ running tests before push…"
 if ! npx vitest run >/tmp/awwdits-prepush.log 2>&1; then
   echo "✗ Tests failed. Not pushing."
