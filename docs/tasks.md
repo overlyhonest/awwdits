@@ -166,15 +166,6 @@ ring.
 
 ## Now
 
-- [ ] **Build the Import and Confirm dialogs** — Phase 6 of
-      [panel-implementation-plan.md](panel-implementation-plan.md), and the only phase of it
-      left. Import Dialog is Figma `62:106` (8 code states, 4 visual shapes; the real copy
-      already lives in `pasteReview.js`); Confirm Dialog is `64:64` and replaces the
-      `window.confirm` still sitting in `changesPopover.js`. The destructive action carries
-      `text/danger` on `surface/danger-muted` and does **not** get the primary fill — Cancel
-      should be the easy one. Decided already: **no pending state on the import decode.**
-      — added 2026-08-01
-
 
 - [ ] **Reconcile the `*-badge` shades and `Body/11` back into code.** The Figma build
       surfaced three tokens the code has but Figma lacked (`infoBadge`, `warningBadge`,
@@ -223,6 +214,15 @@ ring.
       — added 2026-07-31
 
 ## Done
+
+- [x] **Build the Import and Confirm dialogs (Phase 6)** — both surfaces now share one card
+      ([D48](design-principles.md)). Import matches all four Figma shapes (empty / invalid /
+      valid / path-mismatch); Confirm replaces the last `window.confirm` in the product
+      ([D49](design-principles.md)), with focus on Cancel and no primary fill on the
+      destructive button. The panel no longer dismisses itself when it opens one
+      ([D50](design-principles.md)). The import placeholder moved off `muted`, which measured
+      2.19:1 ([D25a](design-principles.md)). **The panel implementation plan is now complete.**
+      — added 2026-08-01, done 2026-08-01
 
 - [x] **Build the changes panel in code, Phases 0–5** — the whole surface from the Figma
       design: four new ramp steps and three alpha grounds, the row rebuilt (pin/sunken/pencil

@@ -19,6 +19,8 @@ import { rowShape } from '../sidebar/notes/panelRow.js';
 import { describeNote } from '../sidebar/notes/describeNote.js';
 import { anchorRef, resolveAnchor } from '../utils/helpers/domPath.js';
 import { attachTooltip } from './tooltip.js';
+import { confirmAction } from './confirmDialog.js';
+import { DIALOG_CLASS } from './dialog.js';
 
 const POP_ID = 'awwdits-changes-pop';
 const STYLE_ID = 'awwdits-changes-pop-style';
@@ -204,8 +206,16 @@ function open(records) {
       `border-radius:6px;background:transparent;color:${COLORS.label};cursor:pointer;transition:background .12s,color .12s`;
     clearBtn.addEventListener('mouseenter', () => { clearBtn.style.color = COLORS.danger; clearBtn.style.background = COLORS.dangerMuted; });
     clearBtn.addEventListener('mouseleave', () => { clearBtn.style.color = COLORS.label; clearBtn.style.background = 'transparent'; });
-    clearBtn.addEventListener('click', () => {
-      if (window.confirm('Clear all tracked changes and comments for this page?')) { opts.onClearAll && opts.onClearAll(); close(); }
+    // Was `window.confirm` — a browser chrome bar erupting out of the top of the screen,
+    // in the OS's typeface, while the surface that asked for it sits in dark chrome 300px
+    // below. The body says what D10 promises: this is recoverable by re-importing.
+    clearBtn.addEventListener('click', async () => {
+      const yes = await confirmAction({
+        title: 'Clear this review?',
+        body: 'Deletes every note and edit on this page. Importing the same review again will bring them back.',
+        confirmLabel: 'Clear all',
+      });
+      if (yes) { opts.onClearAll && opts.onClearAll(); close(); }
     });
     head.appendChild(clearBtn);
   }
@@ -794,6 +804,10 @@ function place() {
 }
 
 function onDocDown(e) {
+  // A mousedown on a dialog this panel opened lands outside the panel's box but is not a
+  // click "outside" it. Without this, opening Import or Clear-all would dismiss the panel
+  // underneath — and cancelling would leave you with nothing, having changed nothing.
+  if (e.target.closest && e.target.closest('.' + DIALOG_CLASS)) return;
   const anchor = opts.getAnchor && opts.getAnchor();
   if (pop && !pop.contains(e.target) && !(anchor && anchor.contains(e.target))) close();
 }

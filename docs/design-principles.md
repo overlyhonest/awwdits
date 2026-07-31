@@ -331,3 +331,33 @@ there, and that is the right call. Everything D40 was defending is a drawn *bloc
 stay at or below `border/chrome`. The badge is the one piece of real text in the drawing,
 at 9px on a 10%-white ground, and holding it below primary makes it unreadable rather than
 quiet. The rule stands for the blocks; the badge is a named exception, like its size (D42).
+
+**D48 — One modal card, two callers.** *`src/content/dialog.js`.* The Import and Confirm
+dialogs are the same card in Figma — 440px and 360px wide, and identical in every other
+respect down to the 2px lift on the actions row. So the scrim, the card, the head, the
+actions row, the three button ranks, Escape, the backdrop click and where focus lands are
+drawn once and both callers fill in the middle. *This is the same argument as
+[D14](#)'s one tooltip system:* the page-context layer has no stylesheet to keep it honest,
+and drawing the same card twice is precisely how it reached 43 colours the first time.
+
+**D49 — `window.confirm` is gone.** *Replaces the last native dialog in the product.*
+Clearing a review is the only irreversible thing the panel does, and it asked with a browser
+chrome bar erupting out of the top of the screen, in the OS's typeface, while the surface
+that asked for it sat in dark chrome 300px below. The replacement carries `text/danger` on
+`surface/danger-muted` and **does not get the primary fill — Cancel should be the easy one**,
+and focus starts there, so a reflex Enter gets the reversible outcome. The body says what
+[D10](#) already promises: importing the same review again brings the notes back.
+
+**D50 — A dialog this panel opened is not a click "outside" it.** The panel dismisses on any
+mousedown beyond its box, which now includes the dialogs it opens itself. Without an
+exemption, opening Import or Clear-all would dismiss the panel underneath — and cancelling
+would leave you with nothing, having changed nothing. Every dialog carries `DIALOG_CLASS`
+and the panel's outside-click check skips it.
+
+**D25a — A placeholder is text, and the rule has no exception for it.** *Overrides the
+Figma paint.* The import field's placeholder was specified as `text/muted`. On the raised
+input surface that measures **2.19:1** — under even the 3:1 non-text floor, let alone AA.
+It now uses `label`, which reaches 4.01:1 there. **Still short of 4.5**, and inherently so:
+small text on the raised input surface cannot clear AA without a token that does not exist.
+Recorded rather than quietly accepted — if the field ever matters more than it does, the
+fix is a lighter ink, not a lower bar.

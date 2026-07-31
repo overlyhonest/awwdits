@@ -97,11 +97,11 @@ chip, and colour moved to OKLCH. See [D21–D34](docs/design-principles.md).
 
 **The changes panel** — reviewed 2026-07-31, purpose written down as index + outbox +
 lost-and-found ([D36–D47](docs/design-principles.md), and the Surfaces section of
-[docs/design-context.md](docs/design-context.md)). Designed in Figma, then built: **Phases
-0–5 are in code as of 2026-08-01** — tokens, the row, the panel, the header, the empty
-state, focus. `src/content/changesPopover.js` is now the intended design, not the old one.
-**Phase 6 — the Import and Confirm dialogs — is the one part left**
-([docs/panel-implementation-plan.md](docs/panel-implementation-plan.md)).
+[docs/design-context.md](docs/design-context.md)). Designed in Figma, then built: **all six phases
+are in code as of 2026-08-01** — tokens, the row, the panel, the header, the empty state,
+focus, and both dialogs. `src/content/changesPopover.js` is now the intended design, not the
+old one, and [docs/panel-implementation-plan.md](docs/panel-implementation-plan.md) is
+closed. Unreleased, and **still never loaded into Chrome.**
 
 ⚠️ **Never actually run.** Everything is verified by unit tests and isolated harnesses;
 the assembled extension has still never been loaded into Chrome, and it is now on `main`.
@@ -134,6 +134,7 @@ Key modules:
 | `src/content/changesPopover.js` | The changes list, sections, unplaced notes. **The only place Copy lives** |
 | `src/content/comment-overlay.js` | Pins and the thread composer |
 | `src/content/tooltip.js` | The one tooltip system — no native `title=` anywhere |
+| `src/content/dialog.js` | The one modal card — scrim, head, actions, the three button ranks. No `window.confirm` anywhere (D48, D49) |
 | `src/content/overlayTokens.js` | `RAMP` — every colour as an OKLCH triple. The one knob for the engaged state is `chrome/3-engaged` |
 | `src/utils/color/oklch.js` | OKLCH → sRGB, contrast. Pure, so the token locks are testable |
 

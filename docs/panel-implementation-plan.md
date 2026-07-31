@@ -1,14 +1,16 @@
 # Implementation plan — the changes panel
 
 **Written 2026-08-01. For a fresh chat.** The design is finished and lives in Figma
-(`z3wqLduaMvdMsaTZMu9A7J`). **None of it exists in code.** This is the plan to close that gap.
+(`z3wqLduaMvdMsaTZMu9A7J`). It did not exist in code; this was the plan to close that gap.
+**It is closed** — see the box below, and keep the phases for the reasoning behind each move.
 
 ---
 
-> ## ✅ Phases 0–5 are built (2026-08-01)
+> ## ✅ Complete — all six phases built (2026-08-01)
 >
-> Every phase below through Phase 5 is in code and verified in a browser harness against the
-> Figma specimens. **Phase 6 — the Import and Confirm dialogs — is the one thing left.**
+> Every phase below is in code and verified in a browser harness against the Figma
+> specimens. Phase 6 turned into a shared modal card that both dialogs fill in
+> ([D48](design-principles.md)) rather than two surfaces each drawing the same chrome.
 >
 > Corrections found while building, all recorded in [design-principles.md](design-principles.md):
 >
@@ -181,12 +183,14 @@ Import / Copy / trash, the dialog's Cancel / Import, and the composer's send.
 
 ## Phase 6 — Surfaces that were never designed and are now specced
 
-- **Import Dialog** — 8 code states, 4 visual shapes. Real copy already in `pasteReview.js`.
-  Figma `62:106`.
-- **Confirm Dialog** — replaces `window.confirm` at `changesPopover.js:162`, a native browser
-  dialog erupting out of a dark overlay. Figma `64:64`. The destructive action carries
-  `text/danger` on `surface/danger-muted` and does **not** get the primary fill — Cancel
-  should be the easy one.
+- ✅ **Import Dialog** — 8 code states, 4 visual shapes, all four verified. Figma `62:106`.
+  The existing `pasteReview.js` already had the copy and the states; what it lacked was the
+  design's spacing, focus rings, and a placeholder that clears a contrast floor
+  ([D25a](design-principles.md)).
+- ✅ **Confirm Dialog** — Figma `64:64`. `window.confirm` is gone from the product
+  ([D49](design-principles.md)). Focus starts on Cancel.
+- ➕ **Not in the plan: `dialog.js`.** Both are the same card, so it is drawn once
+  ([D48](design-principles.md)).
 
 ---
 
@@ -206,10 +210,11 @@ Import / Copy / trash, the dialog's Cancel / Import, and the composer's send.
    ([D47](design-principles.md)). The composer now uses the same `received` ground and the
    same words — *Their reply*. Leaving the rail in one surface would have meant the product
    said "this came from the other side" two ways, one of them already judged unreadable.
-2. ⏳ **The import dialog gets no pending state.** *Decided; applies when Phase 6 is built.*
-   A decode is milliseconds — a spinner that appears and vanishes is a flicker, and a
-   flicker reads as a fault. The stale line is the lesser wrong. Revisit only if a real
-   payload ever takes long enough to notice.
+2. ✅ **The import dialog gets no pending state, and now doesn't have one.** A decode is
+   milliseconds — a spinner that appears and vanishes is a flicker, and a flicker reads as a
+   fault. The stale line is the lesser wrong. The out-of-order guard (`seq`) already makes
+   sure only the newest result is ever rendered. Revisit only if a real payload takes long
+   enough to notice.
 3. ✅ **Two unrelated empty states, deliberately.** The sidebar's brand-gradient disc marks
    the *product*; the panel's miniature shows a *gesture*. Nothing should connect them —
    they answer different questions. No action.

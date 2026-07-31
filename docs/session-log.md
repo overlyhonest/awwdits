@@ -37,9 +37,19 @@ product-wide ([D47](design-principles.md)). No pending state on the import decod
 empty states stay unrelated on purpose. The stale `2125:2452` reference is fixed, and the
 paragraph around it was wrong as well.
 
-**Next:** Phase 6 — the Import and Confirm dialogs. And the extension has *still* never been
-loaded into Chrome; every phase above is DOM code, so the harness is necessary and not
-sufficient.
+**Then Phase 6, same session.** The Import and Confirm dialogs are the same card in Figma,
+so `dialog.js` draws it once and both callers fill in the middle
+([D48](design-principles.md)) — the same argument as D14's one tooltip system, and for the
+same reason: this layer has no stylesheet keeping it honest. `window.confirm` is gone from
+the product ([D49](design-principles.md)). Two things only the browser could have found: the
+panel dismissed itself when it opened one of its own dialogs ([D50](design-principles.md)),
+and the import placeholder's specified `muted` measures **2.19:1** on the raised input
+surface, under even the non-text floor ([D25a](design-principles.md)).
+
+**The panel implementation plan is complete.** All six phases.
+
+**Next:** the extension has *still* never been loaded into Chrome. Every phase above is DOM
+code, so the harness is necessary and nowhere near sufficient.
 
 ---
 
