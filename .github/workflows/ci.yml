@@ -1,0 +1,54 @@
+# Runs on every push and every pull request. A red ✗ on the PR means something
+# below failed — open the run and the failing step tells you which.
+#
+# These are the same two commands the project already treats as the definition of
+# "done" (see CLAUDE.md): the tests, and a build that actually produces a loadable
+# extension. Nothing here is new policy, it is the existing rule, enforced.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+# A second push to the same branch cancels the first — no point finishing a run
+# for code that has already been replaced.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: tests + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # `npm ci` not `npm install`: it installs exactly what package-lock.json
+      # pins, so CI can never pass on a dependency version you don't have.
+      - name: Install
+        run: npm ci
+
+      - name: Tests
+        run: npx vitest run
+
+      - name: Build
+        run: npm run build
+
+      # The build is what actually gets loaded into Chrome, so prove it produced
+      # the three files the manifest points at rather than just exiting cleanly.
+      - name: Check the build output is loadable
+        run: |
+          set -e
+          for f in dist/content-script.js dist/service-worker.js dist/sidebar.js; do
+            test -s "$f" || { echo "::error::missing or empty: $f"; exit 1; }
+          done
+          echo "build output OK"
