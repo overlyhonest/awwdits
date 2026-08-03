@@ -176,16 +176,19 @@ tested `editShape.js`. Two decisions came out of building it,
 [D67–D68](docs/design-principles.md). The Family row's Google Fonts request is deliberately
 untouched — the privacy question under it is still open.
 
-⚠️ **The unreleased work has never actually run.** v1.2.1 is live and working for real
-users — but everything since it (portable reviews, the toolbar audit, the changes panel,
-the awwditing panel, the edit screen) is verified only by unit tests and isolated
-harnesses. That build has never been loaded into a browser, and it is now on `main`.
-`chrome.storage` and strict-CSP pages are unexercised.
+✅ **The unreleased work has now been run.** Loaded unpacked and exercised by Jaseem on
+2026-08-04: the toolbar, selection, comments and the panel all behaved. That clears a
+warning that had stood since the work began — everything after v1.2.1 (portable reviews,
+the toolbar audit, the changes panel, the awwditing panel, the edit screen) had until then
+been verified only by unit tests and isolated harnesses.
 
-**So "it doesn't open" is a regression, not the expected state.** Treating it as normal
-cost an evening on 2026-08-04. Load the unpacked build and read the service-worker console
-*before* building anything on top of it. This is the top item in
-[docs/tasks.md](docs/tasks.md) and must be cleared before the next release.
+**It was a hands-on pass, not a systematic one.** `chrome.storage` across a reload,
+strict-CSP pages, and the narrow-viewport stand-down are still unexercised as far as this
+file knows — confirm before assuming.
+
+**And "it doesn't open" now means something.** There is a working build to diff against,
+so treat a failure to open as a regression and find what changed. Assuming it was normal
+cost an evening on 2026-08-04.
 
 **Jaseem reviews in Arc, and it must work on every Chromium browser.** Arc has no
 extension icon in a toolbar, and a keyboard command added to an already-installed
