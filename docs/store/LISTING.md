@@ -4,6 +4,13 @@ Everything the Developer Dashboard asks for, ready to paste. This is an **update
 live listing, not a first submission — the tabs are already filled in, so only what
 changed below needs touching.
 
+**On the shape of the description.** It is short sections and one-line bullets rather than
+paragraphs, because a store page is scanned, not read. The structure is borrowed from
+CSS Peeper, which Jaseem pointed at as the standard for legibility — **the structure only.**
+Its hype is not: no *supercharge your workflow*, no *join 500,000+*, no *👉 Get it Free!*
+That is the unearned house style [D-reject](../design-principles.md) exists to catch, and it
+would be the first thing anyone reads. Headers stay sentence case (D41).
+
 **What changed in this revision**
 
 - The **"open it with Alt+Shift+A" instruction is gone.** A keyboard shortcut is not a
@@ -44,35 +51,62 @@ Review any live page: comment on elements, tweak the CSS, and hand the whole rev
 
 **Detailed description**
 ```
-Awwdits turns "the padding is off here" into something a developer — or a coding agent — can act on directly.
+"The padding is off here" is not actionable. Awwdits turns a review into something a developer — or a coding agent — can act on directly.
 
-Open it on any live web page from your browser's extensions menu. Hold Cmd/Ctrl and click an element to inspect it, add Shift to leave a comment, or tweak its CSS and watch every change tracked as a before/after pair. Hold X and click two elements to measure the gap between them, the way Chrome's inspector does.
+Open it from your browser's extensions menu on any live page. Point at what's wrong, say what's wrong, and copy the whole thing as text someone can use.
 
-Then hand it off. Copy your review as structured text and paste it into a ticket, a pull request, or an LLM. Each note leads with what's needed to FIND the element — its React component and source file (Button → button.tsx:8), a text snippet, and a stable hook (data-testid / id / aria-label). Each edit RESOLVES to source: a token-backed value follows its var() chain down to the exact file and line you'd edit, instead of a leaf pixel that appears nowhere in the code.
+What you can do
 
-New: hand a review to another person, not just to a ticket.
+• Inspect — Cmd/Ctrl-click any element for the properties worth reading. Not every property it has; the ones you came for.
+• Comment — pin a note to an element. It stays with that element, not with a screenshot.
+• Edit — change the CSS live. Every change is kept as a before and after.
+• Measure — hold X and click two elements for the gap between them.
+• Copy — the whole review as structured text, ready for a ticket, a pull request, or an LLM.
 
-The text you copy now carries a compact machine-readable copy of the same notes on its last line. Send the whole message anywhere — Slack, a ticket, email — and whoever receives it opens Awwdits on that page, hits Import comments, and gets the same pins, the same threads, and the same proposed CSS edits. They reply in the thread and send it back. It works across machines and across origins, so a review taken on staging imports onto localhost, and pasting the same review twice does nothing.
+What a note carries
 
-Nothing leaves your machine to make that work. The review travels in your own clipboard.
+• Where the element is. Its React component and source file (Button → button.tsx:8), a text snippet, and a stable hook like data-testid, id or aria-label.
+• What an edit means in code. A token-backed value follows its var() chain down to the exact file and line you'd edit, instead of a pixel value that appears nowhere in the source.
+• Nothing invented. When awwdits can't identify something confidently, it says so rather than guessing — a note pinned confidently to the wrong element is worse than one that visibly didn't land.
 
-Comments are threads. An element holds a conversation rather than a single field, and messages that arrived from someone else's review are marked, so your notes stay distinguishable from theirs without needing names. A note whose element has since been deleted or rebuilt is not a dead end either: it says what it was about — button · "Create new app" — and you can still read it, reply to it, or point Awwdits at where the thing actually went.
+Hand it to a person, not just to a ticket
 
-The panel has been rebuilt around what you can act on. It used to show every property it could find; that is what DevTools already does better, and the rows you came for got lost among them. It now shows the ones worth reading — no row for a value that is plain on the page, none for a default like none, auto or 0px. Editing is the same panel rather than a separate one: anything with four sides (padding, margin, corner radius) is one control instead of four fields, and any number can be dragged as well as typed.
+• The text you copy carries the review inside it. Send it in Slack, in email, in a ticket — anywhere text goes.
+• Whoever receives it opens awwdits on that page, hits Import comments, and gets the same pins, the same threads, the same proposed CSS edits.
+• They reply in the thread and send it back.
+• It works across machines and across origins, so a review taken on staging imports onto localhost. Pasting the same review twice does nothing.
+• Nothing leaves your machine to make this work. The review travels in your own clipboard.
 
-Reviewing something narrow works too. On a window too small to hold the panel beside the page, the panel stands down instead of covering what you are looking at — and says so. Hovering, measuring and commenting keep working, so a mobile layout can still be reviewed; widen the window and the panel comes back on whatever you had selected.
+Comments are conversations
 
-Inspect any visual as well — an <img>, a CSS background, an inline <svg>, a <canvas>, or a <video>. The panel shows a preview plus dimensions, and for hosted assets, its file size and a one-click download.
+• An element holds a thread, not a single field.
+• Messages that arrived from someone else's review are marked, so your notes stay distinguishable from theirs without needing names.
+• A note whose element has been deleted or rebuilt still says what it was about — button · "Create new app" — and you can reply to it, or point awwdits at where the thing actually went.
 
-Everything degrades gracefully: no design tokens, no framework, or plain HTML falls back to the class selector and a plain before/after.
+Reviewing a narrow layout
 
-Private by design: your comments and edits are saved locally in your browser, keyed by page URL, and never leave your device. No accounts, no analytics, no servers.
+• On a window too small to hold the panel beside the page, the panel stands down instead of covering what you're looking at — and tells you why.
+• Hovering, measuring and commenting keep working.
+• Widen the window and the panel comes back on whatever you had selected.
+
+Images, icons and video
+
+• Inspect an <img>, a CSS background, an inline <svg>, a <canvas> or a <video>.
+• Preview, dimensions, and for hosted assets the file size and a one-click download.
+
+Private by design
+
+• Comments and edits are saved locally in your browser, keyed by page URL.
+• Nothing is transmitted. No accounts, no analytics, no servers.
 
 Shortcuts
-- Cmd/Ctrl + click — inspect
-- Cmd/Ctrl + Shift + click — comment
-- Hold X — measure
-- Escape — deselect
+
+• Cmd/Ctrl + click — inspect
+• Cmd/Ctrl + Shift + click — comment
+• Hold X — measure
+• Escape — deselect
+
+No design tokens, no framework, or plain HTML? Everything falls back to the class selector and a plain before/after.
 
 Open source (GPL v3): https://github.com/overlyhonest/awwdits
 ```
