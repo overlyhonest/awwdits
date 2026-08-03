@@ -11,9 +11,9 @@ is wrong, and, for edits, the change resolved to the token and line you'd edit.
 
 ## Install
 
-Not on the Chrome Web Store yet. Download
-[the latest release](https://github.com/overlyhonest/awwdits/releases/latest) and unzip it,
-or build from source:
+[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/awwdits/agpiofbnbhecpcecobihjhpdjokjeokj)
+— or download [the latest release](https://github.com/overlyhonest/awwdits/releases/latest)
+and unzip it, or build from source:
 
 ```bash
 git clone https://github.com/overlyhonest/awwdits.git

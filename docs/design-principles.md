@@ -592,3 +592,45 @@ Reverting is the inline style — `RESET_STYLES` clears an element's, exactly as
 edit the receiver made themselves. And `injectGoogleFont` is deliberately **not** called on
 this path: it is a network request, and firing it on paste for a family named by someone else
 would open a hole in *nothing leaves the machine* that nobody asked for.
+
+---
+
+**D70 — The way in must already exist. A new entry point is a silent failure waiting.**
+
+Awwdits is used in Arc, and has to work on every Chromium browser — not just Chrome. That
+rules out more than unsupported APIs; it rules out assumptions about browser chrome.
+
+Two traps, both hit in one evening on 2026-08-04, both of which fail **silently**:
+
+- **Arc has no extension icon in a toolbar row.** Making `chrome.action.onClicked` the way
+  in leaves an Arc user with nothing to click.
+- **A command added to an already-installed extension is registered with no keys bound.**
+  The shortcut exists, does nothing, and reports nothing; `chrome://extensions/shortcuts`
+  shows the field empty.
+
+Neither produces an error. "Nothing happened" is indistinguishable from "the extension is
+broken", which is exactly how an evening goes missing.
+
+So: reach a new feature from a surface awwdits **already** owns — its own toolbar — rather
+than from a new browser-level trigger. And when a feature cannot run, say so on the page:
+[D71](#) is the general form, and `panelFit.js` is the first case of it.
+
+**D71 — A surface that stands down says so, and fails open when it cannot tell.**
+
+The awwditing panel does not open below 860px, because a 300px panel on a 390px screen
+covers 83% of the page it is reviewing. Withholding it is right; withholding it *quietly*
+is not — a surface that vanishes with no explanation reads as breakage, and the user's
+next move is to reinstall rather than to widen the window.
+
+Two rules fall out:
+
+- **It announces itself once per stretch** — *"The panel needs a wider window · Comment and
+  measure still work"* — not on every selection, which would be nagging rather than
+  informing.
+- **It fails open.** If the viewport cannot be measured, the panel shows. A panel that
+  appears when it should not is visible and fixable; one that disappears for no stated
+  reason is indistinguishable from the bug above. `Number(null)` is a perfectly finite `0`
+  and read as the narrowest possible screen — the exact failure this rule exists to catch.
+
+The threshold is **derived from the panel's own geometry**, never typed: `300 + 24×2 + 512`.
+A hand-written `860` keeps looking right long after the panel it describes has changed.

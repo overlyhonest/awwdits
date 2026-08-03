@@ -4,7 +4,9 @@
 
 Awwdits — a Chrome extension (Manifest V3) for reviewing live web pages. Comment on
 elements, tweak their CSS, and hand the result to a developer or an LLM as structured
-text. Open source, not yet on the Chrome Web Store.
+text. Open source, and **live on the Chrome Web Store** — `agpiofbnbhecpcecobihjhpdjokjeokj`,
+v1.2.1, published 2026-07-22, ~10 users. Every change ships through a store review, and a
+new permission makes Chrome disable the extension for those users until they re-approve it.
 
 The product thesis: *"the padding is off here" is not actionable.* Awwdits turns a review
 into something a developer or coding agent can act on directly — which element (down to
@@ -174,10 +176,21 @@ tested `editShape.js`. Two decisions came out of building it,
 [D67–D68](docs/design-principles.md). The Family row's Google Fonts request is deliberately
 untouched — the privacy question under it is still open.
 
-⚠️ **Never actually run.** Everything is verified by unit tests and isolated harnesses;
-the assembled extension has still never been loaded into Chrome, and it is now on `main`.
-`chrome.storage` and strict-CSP pages are unexercised. This is the top item in
-[docs/tasks.md](docs/tasks.md) and should be cleared before any release.
+⚠️ **The unreleased work has never actually run.** v1.2.1 is live and working for real
+users — but everything since it (portable reviews, the toolbar audit, the changes panel,
+the awwditing panel, the edit screen) is verified only by unit tests and isolated
+harnesses. That build has never been loaded into a browser, and it is now on `main`.
+`chrome.storage` and strict-CSP pages are unexercised.
+
+**So "it doesn't open" is a regression, not the expected state.** Treating it as normal
+cost an evening on 2026-08-04. Load the unpacked build and read the service-worker console
+*before* building anything on top of it. This is the top item in
+[docs/tasks.md](docs/tasks.md) and must be cleared before the next release.
+
+**Jaseem reviews in Arc, and it must work on every Chromium browser.** Arc has no
+extension icon in a toolbar, and a keyboard command added to an already-installed
+extension is registered with **no keys bound** — so a new shortcut is never a safe way in.
+Prefer entry points that already exist ([D70](docs/design-principles.md)).
 
 ## Reference
 
