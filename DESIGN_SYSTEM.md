@@ -12,8 +12,7 @@ is dark by construction. Components read them through a thin `var()`-shim,
 [`components/redesign/tokens.js`](src/sidebar/components/redesign/tokens.js)
 (`COLOR.foreground` → `var(--foreground)`), so inline styles stay semantic — no raw hex
 in component code, save a few documented exceptions: the brand mark gradient in
-`InspectEmptyState`, the margin accent in `SpacingSection`, and the native color-input
-default in `EditorPanel`.
+`InspectEmptyState` and the native color-input default in `EditorPanel`.
 
 > Scope note: the **empty-state panel + header + tab bar** are fully on this system
 > (designed in Figma node `2093:1241`). The **data views**
@@ -37,6 +36,16 @@ next to a lighter toolbar.
 | `background` → `--background` | `#2D2D30` | canvas: panel base **and all page-context chrome** |
 | `surface` → `--surface` | `#3A3A3D` | raised: pills, active tab, secondary button, count badge, keycap, **and every input** |
 | `surfaceHigh` → `--surface-raised` | `#45454A` | higher / innermost (box-model content) |
+
+**Box-model accents** — data-viz, not theme roles. They say *these are the three boxes*
+and nothing about correctness, which is why the teal stays clear of `success` and `info`
+([D56](docs/design-principles.md)):
+
+| Token (JS `COLOR.*` → CSS var) | Dark | Use |
+|---|---|---|
+| `boxMargin` → `--box-margin` | `#F0917D` | the margin box: its dashed edge, its label, its numbers |
+| `boxPadding` → `--box-padding` | `#6FC5C0` | the padding box, matched to the coral's lightness |
+| `boxFill` → `--box-fill` | teal @ 9% | the padding box's wash — a wash, not a surface |
 
 **Inputs are raised, not recessed.** An edit-screen field, a dropdown and the comment
 composer's textarea all sit at `--surface` — the same value as a *selected* toolbar tool,
@@ -115,11 +124,14 @@ white crosshair on top.
 
 ### Comment identity (page annotations, not chrome)
 Comment pins and their element highlight are magenta — `COMMENT.solid #E6208C`, tint
-`#FF8FB1`, gradient `linear-gradient(135deg,#FF8FB1,#E6208C)` (Figma node 2125:2452).
+`#FF8FB1`, gradient `linear-gradient(135deg,#FF8FB1,#E6208C)`. In Figma it is the
+`Note Pin` pair (`z3wqLduaMvdMsaTZMu9A7J`, node `38:68`), whose two states are the whole
+rule: `In panel` and `On page` draw the same mark, and the pairing is the point (D9, D39).
 This is **not** the brand gradient: the brand gradient marks the product, this marks a
-comment. It lives only on the page (pins, highlight), never in chrome — the Changes
-popover's rows are monochrome, since the pencil vs speech-bubble glyph already
-distinguishes an edit from a comment.
+comment. It lives on the page (pins, highlight) and on the one thing in chrome that stands
+for a pin — the panel row's gutter disc. **The pin picture means there is a pin** (D39):
+a note whose element is missing keeps the shape and the number but sits on
+`surface/sunken`, and a record that only ever held edits gets a pencil instead.
 
 ## Typography
 - **Special Gothic Expanded One** (`FONT.display` = `FONT.wordmark`) — wordmark,
@@ -137,8 +149,13 @@ through [`components/redesign/icons.jsx`](src/sidebar/components/redesign/icons.
 under plain aliases. Pass `size`; icons inherit `currentColor` (filled = `fill`, so
 `stroke` is ignored). Figma sizes: mark `current-location` 24 · button `click` 20 ·
 header `x` 20 · `pencil`/`check` edit. Chevrons (`chevron-left` back,
-`chevron-up`/`down` steppers) and `refresh` (spinner) have no usable filled variant,
-so they stay **outline**.
+`chevron-up`/`down` steppers) and `refresh` (spinner) stay **outline**.
+
+> Checked against Tabler 3.44 on 2026-08-03: `filled/chevron-down` **does** exist —
+> `filled/chevron-up` does not, and neither does a filled `chevron-left` or `refresh`.
+> A stepper needs its pair to match, so the whole chevron family stays outline. The rule
+> is unchanged; only the reason was wrong. Everything else with a filled variant uses it —
+> `link` and `check` were drawn stroked by mistake and were corrected the same day.
 
 ## Interaction states (interface-craft)
 The panel is inline-styled, so `styles.css` state rules use `!important` scoped
@@ -153,6 +170,36 @@ The panel is inline-styled, so `styles.css` state rules use `!important` scoped
 - **Tabs** `.awd-tab`: subtle `--border-weak` hover; active tab is a neutral
   `--surface` pill with `foreground` label (no accent).
 - **Rows** `.awd-row`, **breadcrumb** `.awd-crumb`: quiet hover.
+
+## Motion
+
+**Motion explains what changed, then stops** ([D60](docs/design-principles.md)). No spring,
+no overshoot, no staggered cascade — the spring in the empty state *was* the harshness
+([D40](docs/design-principles.md)). These are the values already in the code, not a target:
+
+| | Duration | Curve | Where |
+|---|---|---|---|
+| State change — hover fill, colour | **100–120ms** | `ease` | rows, breadcrumb, every button and chip |
+| Press | **60ms** | `ease` | `transform: scale(0.98)` on discrete buttons |
+| Tooltip in | **130ms** | `ease` | opacity + `translateY(3px)` |
+| Scroll-edge fade | **150ms** | `ease` | the changes list's top/bottom masks |
+| Occasional-surface entrance | **260ms** | `cubic-bezier(0.23, 1, 0.32, 1)` | `.awd-empty` — fade + 6px rise |
+
+**One curve for arrivals.** `cubic-bezier(0.23, 1, 0.32, 1)` is ease-out quint: it decelerates
+hard and never passes its destination. Everything else is plain `ease`, because 120ms is too
+short for a curve to be legible and a named easing there is decoration.
+
+**Frequency sets duration.** A hover happens hundreds of times a session and gets 100ms; an
+empty state is seen on arrival and can afford 260. Nothing in between has earned a number yet.
+
+**Reduced motion is guarded where motion exists** — `.awd-empty` and the tooltip both drop to
+no animation under `prefers-reduced-motion: reduce`. Any new entrance must do the same.
+
+> **Two known gaps.** No page-context overlay animates in at all: the changes popover, the
+> comment composer and the dialogs appear instantly, with no keyframes anywhere in
+> `src/content/`. And [D40](docs/design-principles.md) specifies a **three-beat entrance on
+> one easing curve** for the changes-panel empty state — that is designed in Figma and not
+> in the code. Both are unbuilt intent, not decisions to preserve.
 
 ## The empty-state panel (canonical spec)
 - **Panel:** 16px radius, `background` canvas, 1px `border`.
@@ -176,24 +223,63 @@ The panel is inline-styled, so `styles.css` state rules use `!important` scoped
 
 **Source of truth:** [`src/content/overlayTokens.js`](src/content/overlayTokens.js).
 The panel is an iframe that reads `tokens.css`; the overlays render into the *host page*,
-which has no awwdits stylesheet, so they import this module instead. It mirrors
-`tokens.css` — when that changes, change this too. Nothing page-side may hand-write a
-hex or a font stack: [`overlayTokens.test.js`](src/content/overlayTokens.test.js) fails
-the build if it does. Genuine non-styling uses (e.g. comparing a page's own computed
-color to `#000000`) opt out with a `design-token-exempt` line comment.
+which has no awwdits stylesheet, so they import this module instead. Nothing page-side may
+hand-write a font stack **or any CSS colour function** —
+[`overlayTokens.test.js`](src/content/overlayTokens.test.js) fails the build if it does.
+Genuine non-styling uses (e.g. comparing a page's own computed color to `#000000`) opt out
+with a `design-token-exempt` line comment.
+
+**Colour is authored in OKLCH** (`RAMP`), not hex. The chrome neutrals lock hue at **286**
+and chroma at **0.006**; lightness is the only thing that moves, so the ramp is
+perceptually even. Every token's rendered sRGB is locked by a test — a mistyped digit is
+still a valid colour, so nothing else would catch it. Requires Chrome 111+
+(`minimum_chrome_version`). See [D21–D25](docs/design-principles.md).
+
+⚠️ `src/sidebar/tokens.css` is **still hex and still unguarded** — see
+[Q6](docs/open-questions.md).
 
 **The toolbar is canonical.** Its resting surface defines the chrome — and, since the
 canvas was lifted to meet it, the panel too. One surface, one border, no exceptions:
 
-| | Value | Token |
-|---|---|---|
-| Chrome surface — toolbar, Changes popover, comment card, tooltip, context menu | `#2D2D30` | `--background` |
-| Chrome border (the only one) | `#3E3E40` | `--border` |
-| Group divider | `#3A3A3D` | `--surface` |
-| Row / button hover | `#37373C` | `--border-weak` |
-| Active pill, count badge, keycap | `#3A3A3D` | `--surface` |
-| Input (comment composer textarea) | `#3A3A3D` | `--surface` |
-| Panel iframe backdrop | `#2D2D30` | `--background` |
+| | OKLCH | sRGB | Token |
+|---|---|---|---|
+| Chrome surface — toolbar, Edits popover, comment card, tooltip, context menu | `0.298 0.006 286` | `#2D2D30` | `COLORS.bg` |
+| Chrome border (the only one) | `0.368 0.006 286` | `#3F3F42` | `COLORS.border` |
+| Row / button hover | `0.340 0.006 286` | `#37373B` | `COLORS.hover` |
+| Engaged tool, open chip, keycap, inputs | `0.393 0.006 286` | `#454549` | `COLORS.active` |
+| Group divider | `0.400 0.006 286` | `#47474B` | `COLORS.divider` |
+| Primary text — 12.19:1 | `0.959 0.006 286` | `#F1F1F5` | `COLORS.fg` |
+| Any text under ~14px, and tool icons — 5.77:1 | `0.731 0.015 268` | `#A4A8B2` | `COLORS.label` |
+| Keyboard focus ring | = `COLORS.fg` | `#F1F1F5` | `COLORS.focusRing` |
+| Count badge | white @ 10% | — | `COLORS.badge` |
+
+**The panel added four steps to the same ramp** — same hue, same chroma, lightness is still
+the only thing that moves, and the ramp-discipline test now covers all nine:
+
+| | OKLCH | sRGB | Token |
+|---|---|---|---|
+| Below the bar — the disc for a note with no pin (D39) | `0.245 0.006 286` | `#202023` | `COLORS.sunken` |
+| Set into the bar — the empty-state page miniature | `0.270 0.006 286` | `#262629` | `COLORS.recess` |
+| The stronger border — Copy over Import, `all similar` over `this element` | `0.520 0.006 286` | `#68686C` | `COLORS.borderStrong` |
+| The picked element in the miniature (drawing only) | `0.600 0.006 286` | `#808084` | `COLORS.raised` |
+
+> `COLORS.recess` is **not** the `--surface-recess` the sidebar dropped. That one was a
+> canvas — a punched hole behind real UI, which is why it went. This one is a drawing: a
+> page seen from outside, in an illustration that is never interactive.
+
+Three more alpha roles, white over whatever is behind them. They are alpha for the reason
+`badge` is: a row lifts to `hover` under the pointer, and an opaque ground would vanish
+underneath it — `COLORS.received` (5.5%) is a message from the other side, `COLORS.group`
+(4%) the whole *Not on this page* group, `COLORS.edge` (38%) the selection outline in the
+miniature. **Provenance is a named ground, not a magenta rail** ([D38, D47](docs/design-principles.md)),
+and the ground always says it in words too: *Their reply*.
+
+**Engaged sits 0.053 above hover, and a test holds it there.** At 0.011 — where it used to
+be — "this tool is ON" and "my pointer is here" were the same picture. `COLORS.active` is
+the single knob: change it and every engaged surface follows.
+
+Shadows are tokens too (`SHADOW.toolbar` / `card` / `tooltip` / `menu` / `pin` / `panel` /
+`keycap`); they were the last raw `rgba()` in the layer.
 
 A popover is the toolbar unfolding, not a hole in the page — and the panel behind it is
 the same material again. There is no darker canvas to fall back to any more.
@@ -207,6 +293,38 @@ renders synthetic-bold. Only `FONT.mono` has real 500/600.
 
 The 32×32 drag handle lives in the left column outside the iframe, dropped
 `margin-top: 28px` and rounded `8px 0 0 8px` so it clears the rounded corners.
+
+## The awwditing panel (2026-08-03)
+
+`src/sidebar/`, the surface that appears when an element is selected. **Designed in Figma,
+not yet in code** — page `Awwditing Panel` in `z3wqLduaMvdMsaTZMu9A7J`.
+
+**Type floor: 12.** The ramp in this surface is **12 / 13 / 16** and nothing below
+([D55](docs/design-principles.md)). Two styles hold it — `Display/Label 12` for section
+headers and `Data/12 Medium` for the verdict pill. `Data/16 Medium` is the value size: the
+thing you came to read, and the largest text in the panel.
+
+> The floor is **this surface only**. `Data/11`, `Data/11 Medium` and `Body/11` are still
+> used by the Changes Panel and the toolbar — see [Q9](docs/open-questions.md).
+
+The specimen's 17px family name and 35px `Aa` are exempt: they are set in the **inspected
+page's** typeface, not ours.
+
+**The box model is drawn in two accents** ([D56](docs/design-principles.md)). Each box
+carries its colour on its dashed edge, its label and its numbers:
+
+| Box | Token | Note |
+|---|---|---|
+| margin | `illus/margin` → `accent/margin` | Coral, the DevTools convention. A data-viz accent, not a theme role |
+| padding | `illus/padding` → `accent/padding` | Teal, matched to the coral's lightness. Fill is `surface/padding-box` |
+| content | `surface/engaged` | Neutral — it is the element itself, not spacing |
+| radius | `text/label` | Neutral on the corners. Radius is shape, not spacing |
+
+A `0` still recedes to `text/muted` in either box. The teal is deliberately clear of
+`accent/success` and `accent/info`, which mean *findings*.
+
+**`text/success` + `surface/success-muted`** were added to Chrome for the AA Pass verdict —
+the collection had danger and warning pairs but no success.
 
 ## Spacing & radius
 `SPACE = { xs:4, sm:8, md:12, lg:16, xl:24 }` (4px grid). `RADIUS = { xs:2, sm:4,

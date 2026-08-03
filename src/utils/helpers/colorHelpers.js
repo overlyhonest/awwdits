@@ -133,3 +133,34 @@ export function formatHex(hex) {
   if (!hex) return '';
   return hex.startsWith('#') ? hex.toUpperCase() : '#' + hex.toUpperCase();
 }
+
+/**
+ * Rewrite every `rgb()` / `rgba()` inside a CSS value as hex, leaving the rest alone.
+ *
+ * `getComputedStyle` is the only source of an edit's `before`, and it always answers in
+ * `rgb()` — so a captured colour reaches the panel as `rgb(85, 85, 85)`, three times the
+ * width of the `#555555` a developer would actually type. In a 279px column that is the
+ * difference between a value that fits and one that ellipsizes away.
+ *
+ * Not `rgbToHex`, which answers for a whole string and drops alpha: a value can be a
+ * shorthand carrying a colour among other tokens (`1px solid rgb(0, 0, 0)`), and a
+ * translucent colour has to survive the trip. Fractional channels are left as they are —
+ * `rgb(85.5 0 0)` has no hex, and a wrong colour is worse than a wide one.
+ */
+export function compactColors(value) {
+  if (typeof value !== 'string' || !value) return value;
+  return value.replace(
+    /\brgba?\(\s*(\d+)\s*[, ]\s*(\d+)\s*[, ]\s*(\d+)\s*(?:[,/]\s*([\d.]+%?)\s*)?\)/g,
+    (whole, r, g, b, a) => {
+      const ch = [r, g, b].map(Number);
+      if (ch.some(n => n > 255)) return whole;
+      let hex = '#' + ch.map(n => n.toString(16).padStart(2, '0')).join('');
+      if (a != null) {
+        const unit = a.endsWith('%') ? parseFloat(a) / 100 : parseFloat(a);
+        if (!(unit >= 0 && unit <= 1)) return whole;
+        if (unit < 1) hex += Math.round(unit * 255).toString(16).padStart(2, '0');
+      }
+      return hex;
+    },
+  );
+}

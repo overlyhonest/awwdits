@@ -11,6 +11,11 @@ export function gridBase(scaleDetected) {
 
 export function isOnGrid(value, base) {
   const num = parseFloat(value);
-  if (isNaN(num)) return true; // non-numeric (e.g. %) — don't flag
+  if (isNaN(num)) return true; // non-numeric (e.g. auto) — don't flag
+  // …and neither is a relative unit, whatever parseFloat makes of it: it reads "50%" as
+  // 50, which put a half-width padding two pixels off a 4px grid it was never measured
+  // against. A grid is a fact about pixels, and the panel may only state facts (D53).
+  const unit = String(value).trim().match(/[a-z%]+$/i);
+  if (unit && unit[0].toLowerCase() !== 'px') return true;
   return num % base === 0;
 }

@@ -32,12 +32,16 @@ import { oklch, oklchToHex } from '../utils/color/oklch.js';
 // Exported so tests can assert on the numbers rather than on formatted strings.
 // Chrome neutrals: hue 286, chroma 0.006, L is the only thing that moves.
 export const RAMP = {
-  // chrome — one hue, one chroma, five lightnesses
+  // chrome — one hue, one chroma, nine lightnesses
+  sunken:   [0.245, 0.006, 286],   // set BELOW the bar: the disc for a note with no pin
+  recess:   [0.270, 0.006, 286],   // a surface set into the bar — the empty-state miniature
   bar:      [0.298, 0.006, 286],   // the bar and every floating surface
   hover:    [0.340, 0.006, 286],   // pointer is over a control
   border:   [0.368, 0.006, 286],   // the one chrome border
   divider:  [0.400, 0.006, 286],   // hairline between groups
   engaged:  [0.393, 0.006, 286],   // a tool is ON
+  mid:      [0.520, 0.006, 286],   // the strongest chrome border — Copy outranking Import
+  raised:   [0.600, 0.006, 286],   // the picked element in the empty-state miniature
 
   // ink
   fg:       [0.959, 0.006, 286],   // primary text
@@ -72,6 +76,25 @@ export const COLORS = {
   border: c('border'),    // --border            the only chrome border
   divider: c('divider'),  // hairline between groups; lighter than bg so it actually reads
 
+  // A second border, one step up. It exists so one control can outrank another WITHOUT
+  // introducing a fill — Copy over Import in the panel header, 'all similar' over 'this
+  // element' on the scope pill. A fill would have made the least important thing in a row
+  // the brightest mark in the panel.
+  borderStrong: c('mid'),
+
+  // Two surfaces the bar does not have: one BELOW it and one set INTO it. `sunken` is the
+  // disc for a note with no pin — the pin picture means there is a pin, so an unplaced note
+  // gets the shape and the number on a darker ground instead (D39). `recess` is the page
+  // miniature in the empty state.
+  sunken: c('sunken'),
+  recess: c('recess'),
+
+  // Drawing-only, both of them: the empty state renders a page in miniature in awwdits'
+  // own selection language (D40). `raised` is the picked element's bar, `edge` its outline.
+  // Nothing in that illustration reaches `fg` — a pass at full foreground read as harsh.
+  raised: c('raised'),
+  edge: oklch(...RAMP.white, 0.38),
+
   // The panel iframe's backdrop. Same value as `bg` now that the canvas was lifted to
   // meet the toolbar, but kept separate because it tracks the panel's `--background`.
   panelBg: c('bar'),
@@ -92,6 +115,17 @@ export const COLORS = {
   // different backdrops: the bar at rest, `hover`, and `active` when the popover is open.
   // An opaque value can't. Alpha-white composites over whatever is behind it.
   badge: oklch(...RAMP.white, 0.10),
+
+  // Provenance is a named ground, not a rail (D38). Both are white-alpha for the same
+  // reason `badge` is: a row lifts to `hover` under the pointer, and an opaque ground
+  // would vanish underneath it. Alpha composites over whatever the row is doing.
+  received: oklch(...RAMP.white, 0.055),        // a message from the other side
+  group: oklch(...RAMP.white, 0.04),            // the whole "Not on this page" group
+
+  // `bg` at zero alpha, for the gradient that says the list continues past the foot.
+  // Named rather than `transparent` because a gradient to `transparent` is a gradient to
+  // transparent BLACK in any engine that doesn't premultiply — a grey smear, not a fade.
+  fade: oklch(...RAMP.bar, 0),
 
   danger: c('danger'),                          // --destructive-foreground
   dangerMuted: oklch(...RAMP.destructive, 0.16),

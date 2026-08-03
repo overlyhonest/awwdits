@@ -10,92 +10,71 @@
 // `decodeReview` / `summarize` (reviewPayload.js) parse and describe the payload,
 // `mergeReview` (recordOps.js) merges it. This file must stay logic-free — vitest runs
 // in `node`, so nothing here can be unit-tested.
-import { COLORS, ACCENT, FONT, SIZE, SURFACE, ensureOverlayFonts } from './overlayTokens.js';
+import { COLORS, ACCENT, FONT, SIZE } from './overlayTokens.js';
+import { createDialog } from './dialog.js';
 import { decodeReview, summarize } from '../sidebar/notes/reviewPayload.js';
 
-const ROOT_ID = 'awwdits-paste-review';
 const STYLE_ID = 'awwdits-paste-review-style';
-const Z = 2147483647;
 
-let root = null, opts = {}, lastResult = null;
+let dialog = null, opts = {}, lastResult = null;
 
 export function initPasteReview(o = {}) {
   opts = o;
-  return { open, close, isOpen: () => !!root };
+  return { open, close, isOpen: () => !!dialog };
 }
 
 function ensureStyle() {
   if (document.getElementById(STYLE_ID)) return;
   const s = document.createElement('style');
   s.id = STYLE_ID;
-  s.textContent =
-    `#${ROOT_ID} .awd-btn{font:${SIZE.sm} ${FONT.mono};border:1px solid ${COLORS.border};border-radius:8px;` +
-      `padding:8px 14px;background:transparent;color:${COLORS.label};cursor:pointer;` +
-      'transition:background .12s,color .12s,opacity .12s}' +
-    `#${ROOT_ID} .awd-btn:hover:not(:disabled){color:${COLORS.fg};background:${COLORS.hover}}` +
-    `#${ROOT_ID} .awd-btn:disabled{opacity:.4;cursor:default}` +
-    `#${ROOT_ID} .awd-btn-primary:not(:disabled){color:${COLORS.fg};background:${COLORS.active}}` +
-    `#${ROOT_ID} textarea::placeholder{color:${COLORS.muted}}`;
+  // `label`, not `muted`, against the Figma paint. The placeholder is 11px text and the
+  // rule for text under ~14px has no exception for placeholders (D25) — on the raised
+  // input surface `muted` measures 2.19:1, under even the 3:1 non-text floor. `label`
+  // reaches 4.01:1 there, which is the best available without inventing a token.
+  s.textContent = `#awwdits-paste-field::placeholder{color:${COLORS.label}}`;
   document.head.appendChild(s);
 }
 
 function open() {
   close();
   ensureStyle();
-  ensureOverlayFonts();
 
-  root = document.createElement('div');
-  root.id = ROOT_ID;
-  // The scrim pushes the host page back without hiding it — you should still see the
-  // page you're about to annotate.
-  root.style.cssText = `position:fixed;inset:0;z-index:${Z};background:${COLORS.scrim};` +
-    `display:flex;align-items:center;justify-content:center;font:${SIZE.base} ${FONT.sans};color:${COLORS.fg}`;
-
-  const card = document.createElement('div');
-  card.style.cssText = `${SURFACE.card}width:440px;max-width:calc(100vw - 32px);padding:18px`;
-
-  const title = document.createElement('div');
-  title.textContent = 'Paste a review';
-  title.style.cssText = `font:${SIZE.base} ${FONT.display};margin-bottom:6px`;
-  card.appendChild(title);
-
-  const hint = document.createElement('div');
-  hint.textContent = 'Paste the whole message someone sent you — including its last line. Their comments and proposed edits land on this page.';
-  hint.style.cssText = `font:${SIZE.md}/1.5 ${FONT.sans};color:${COLORS.label};margin-bottom:12px`;
-  card.appendChild(hint);
+  dialog = createDialog({
+    width: 440,
+    title: 'Paste a review',
+    body: 'Paste the whole message someone sent you — including its last line. Their comments and proposed edits land on this page.',
+    onClose: () => { dialog = null; lastResult = null; },
+  });
+  const { content } = dialog;
 
   const ta = document.createElement('textarea');
+  ta.id = 'awwdits-paste-field';
   ta.placeholder = 'Paste here (⌘V)';
   ta.spellcheck = false;
   ta.style.cssText =
     'display:block;width:100%;height:128px;resize:vertical;border:none;border-radius:8px;padding:10px 12px;' +
     `background:${COLORS.active};font:${SIZE.sm}/1.5 ${FONT.mono};color:${COLORS.fg};outline:none;box-sizing:border-box`;
-  card.appendChild(ta);
+  content.appendChild(ta);
 
   const status = document.createElement('div');
-  // pre-line: the ok-state can carry a second line (the quiet origin note).
-  status.style.cssText = `font:${SIZE.md}/1.5 ${FONT.sans};color:${COLORS.label};margin-top:10px;min-height:18px;white-space:pre-line`;
-  card.appendChild(status);
+  // The line holds its height when empty, so the card does not resize on the first
+  // keystroke. pre-line: the ok-state can carry a second line (the quiet origin note).
+  status.style.cssText = `font:${SIZE.md}/1.5 ${FONT.sans};color:${COLORS.label};min-height:18px;white-space:pre-line`;
+  content.appendChild(status);
 
   // Reserved for the one warning worth interrupting for: a review for a DIFFERENT path.
   // A different origin (staging vs localhost) is the normal case and stays in `status`.
   const warn = document.createElement('div');
   warn.style.cssText = `display:none;font:${SIZE.md}/1.5 ${FONT.sans};color:${ACCENT.warning};` +
-    `background:${ACCENT.warningMuted};border-radius:8px;padding:8px 10px;margin-top:8px`;
-  card.appendChild(warn);
+    `background:${ACCENT.warningMuted};border-radius:8px;padding:8px 10px`;
+  content.appendChild(warn);
 
-  const actions = document.createElement('div');
-  actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:14px';
-  const cancelBtn = document.createElement('button');
-  cancelBtn.type = 'button'; cancelBtn.className = 'awd-btn'; cancelBtn.textContent = 'Cancel';
-  const importBtn = document.createElement('button');
-  importBtn.type = 'button'; importBtn.className = 'awd-btn awd-btn-primary'; importBtn.textContent = 'Import';
+  dialog.button('Cancel', 'quiet', () => close());
+  const importBtn = dialog.button('Import', 'primary', () => doImport());
+  // Disabled but present from the start: it keeps its box, so the actions row never
+  // reflows as a paste is parsed.
   importBtn.disabled = true;
-  actions.append(cancelBtn, importBtn);
-  card.appendChild(actions);
-
-  root.appendChild(card);
-  document.body.appendChild(root);
+  const root = dialog.root;
 
   // Async because decoding decompresses. Every keystroke re-parses, so a slow decode
   // could land out of order — `seq` makes sure only the newest result is rendered.
@@ -143,17 +122,14 @@ function open() {
   ta.addEventListener('input', parse);
   // `paste` fires before the value updates, so read it on the next tick.
   ta.addEventListener('paste', () => setTimeout(parse, 0));
-  cancelBtn.addEventListener('click', close);
-  importBtn.addEventListener('click', doImport);
-  // Enter must stay a newline — the payload is multi-line and gets pasted, not typed.
+  // Escape and the scrim are the dialog's own. Enter must stay a newline here — the
+  // payload is multi-line and gets pasted, not typed — so only ⌘↵ submits.
   root.addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); close(); }
-    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); doImport(); }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); doImport(); }
   }, true);
-  root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
 
-  ta.focus();
+  // Focus the field, not a button: the whole dialog exists for one ⌘V.
+  dialog.mount(ta);
 }
 
 const REASONS = {
@@ -178,8 +154,5 @@ function path(url) {
 }
 
 function close() {
-  if (!root) return;
-  root.remove();
-  root = null;
-  lastResult = null;
+  if (dialog) dialog.close();   // onClose clears `dialog` and `lastResult`
 }

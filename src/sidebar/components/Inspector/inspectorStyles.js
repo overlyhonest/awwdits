@@ -27,9 +27,22 @@ export const VALUE = {
 };
 
 // WCAG contrast verdict → semantic tone. One place, so the two panels that show
-// a ratio (ColorSection, ContrastChecker) can never disagree.
-export function contrastVerdict(ratio) {
-  if (ratio >= 4.5) return { label: ratio >= 7.0 ? 'AAA Pass' : 'AA Pass', fg: COLOR.success, bg: COLOR.successMuted };
-  if (ratio >= 3.0) return { label: 'AA Large', fg: COLOR.warning, bg: COLOR.warningMuted };
+// a ratio (ColorSection, EditorPanel) can never disagree.
+//
+// It takes the whole contrast object, not the bare ratio. Re-deriving a verdict from the
+// ratio alone called a 15px/600 label at 3.12:1 "AA Large" and coloured it amber —
+// borderline-acceptable, so a designer ships it. WCAG large text needs ≥24px, or ≥18.66px
+// AND weight ≥700, and `checkContrast` has already measured both: it returns
+// `grade: 'Fail'` in the same object the panel was ignoring. This is the one judgement the
+// panel makes (D53), so it has to be the computed one.
+export function contrastVerdict(contrast) {
+  if (!contrast) return null;
+  if (contrast.grade === 'AAA') return { label: 'AAA Pass', fg: COLOR.success, bg: COLOR.successMuted };
+  if (contrast.grade === 'AA') {
+    // A pass, but only via the large-text exemption — which is worth saying out loud.
+    return contrast.isLargeText
+      ? { label: 'AA Large', fg: COLOR.warning, bg: COLOR.warningMuted }
+      : { label: 'AA Pass', fg: COLOR.success, bg: COLOR.successMuted };
+  }
   return { label: 'Fail', fg: COLOR.danger, bg: COLOR.dangerMuted };
 }

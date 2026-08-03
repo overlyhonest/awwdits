@@ -1,6 +1,6 @@
 import { rgbToHex } from '../helpers/colorHelpers.js';
 import { buildPath } from '../helpers/domPath.js';
-import { hasOwnText } from '../helpers/elementText.js';
+import { hasOwnText, textChannel } from '../helpers/elementText.js';
 
 /**
  * Extract full computed styles for a single element
@@ -54,7 +54,16 @@ export function extractElementStyles(element) {
     typography: hasOwnText(element) ? {
       // Editable text content — only for leaf text elements, so setting it back
       // can't clobber child elements. null means "not safely editable".
-      text: element.children.length === 0 ? element.textContent : null,
+      //
+      // A form control has no child nodes at all, so the leaf test passes and returns an
+      // empty string for the element whose entire purpose is displaying text. Its words
+      // live in `value` and in `placeholder`, and both are things a reviewer edits (D2,
+      // D25a) — `placeholder` is null on anything that has no such attribute, which is
+      // how the panel knows not to draw the row.
+      // One decision, two callers: the same `textChannel` the content script writes
+      // through decides here whether there is anything to draw a field for.
+      text: readText(element, textChannel(tag, 'text', element.children.length)),
+      placeholder: textChannel(tag, 'placeholder') ? (element.placeholder ?? null) : null,
       fontFamily: computed.fontFamily.split(',')[0].replace(/['"]/g, '').trim(),
       fontFamilyFull: computed.fontFamily,
       fontSize: computed.fontSize,
@@ -106,6 +115,13 @@ export function extractElementStyles(element) {
     },
     cssVariables: extractCssVariables(element),
   };
+}
+
+// null means "not safely editable" — the panel draws no Text field at all rather than one
+// that silently refuses to write.
+function readText(element, channel) {
+  if (!channel) return null;
+  return element[channel] ?? '';
 }
 
 function extractImageData(element, tag, computed) {

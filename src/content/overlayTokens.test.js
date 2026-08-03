@@ -88,11 +88,15 @@ describe('drift guard — nothing declares colour outside the token file', () =>
 // Every ramp entry, pinned to the sRGB it must produce. This is the safety net that
 // makes authoring in OKLCH safe: a mistyped digit fails here with a readable diff.
 const LOCKED = {
+  sunken: '#202023',
+  recess: '#262629',
   bar: '#2d2d30',
   hover: '#37373b',
   border: '#3f3f42',
   divider: '#47474b',
   engaged: '#454549',
+  mid: '#68686c',
+  raised: '#808084',
   fg: '#f1f1f5',
   label: '#a4a8b2',
   muted: '#747984',
@@ -130,8 +134,11 @@ describe('token locks — the OKLCH numbers still resolve to the intended colour
   });
 });
 
-describe('ramp discipline — the chrome neutrals are one ramp, not five colours', () => {
-  const CHROME = ['bar', 'hover', 'border', 'divider', 'engaged'];
+describe('ramp discipline — the chrome neutrals are one ramp, not nine colours', () => {
+  // The panel added four steps (sunken, recess, mid, raised). They join the ramp rather
+  // than sitting beside it: same hue, same chroma, lightness is still the only thing that
+  // moves. A new neutral that picks its own hue fails here.
+  const CHROME = ['sunken', 'recess', 'bar', 'hover', 'border', 'divider', 'engaged', 'mid', 'raised'];
 
   it('shares a single hue', () => {
     const hues = new Set(CHROME.map(k => RAMP[k][2]));
@@ -143,9 +150,17 @@ describe('ramp discipline — the chrome neutrals are one ramp, not five colours
     expect([...chromas]).toEqual([0.006]);
   });
 
-  it('is ordered by lightness, bar darkest', () => {
-    const ls = ['bar', 'hover', 'engaged'].map(k => RAMP[k][0]);
+  it('is ordered by lightness, sunken darkest', () => {
+    const ls = ['sunken', 'recess', 'bar', 'hover', 'engaged', 'mid', 'raised'].map(k => RAMP[k][0]);
     expect(ls).toEqual([...ls].sort((a, b) => a - b));
+  });
+
+  // The two surfaces the panel added are the only ones that go DOWN from the bar. If either
+  // ever creeps above it they stop being sunken and set-in, and the pictures they draw —
+  // a note with no pin, a page seen from outside — stop being true.
+  it('keeps sunken and recess below the bar', () => {
+    expect(RAMP.sunken[0]).toBeLessThan(RAMP.bar[0]);
+    expect(RAMP.recess[0]).toBeLessThan(RAMP.bar[0]);
   });
 });
 
@@ -185,14 +200,16 @@ describe('contrast floors', () => {
     expect(contrast(hexOf('label'), bar)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('resting tool icons use label, not weak — they carry a button’s whole meaning', () => {
-    // Guards audit item 03. `weak` is 3.28:1 and reads as disabled; a tool icon with no
-    // text label is doing a button label's job, so it is held to a label's contrast.
+  it('icon-only controls use label, not weak — they carry a button’s whole meaning', () => {
+    // Guards audit item 03. `weak` is 3.28:1 and reads as disabled; an icon with no text
+    // label beside it is doing a button label's job, so it is held to a label's contrast.
     // Asserted against the source, because the value only matters where it is applied.
-    const toolbar = readFileSync(join(DIR, 'toolbar.js'), 'utf8');
-    const restingIcon = /COLORS\.(weak|label|muted)/g;
-    const used = new Set(toolbar.match(restingIcon) || []);
-    expect(used.has('COLORS.weak')).toBe(false);
+    //
+    // The panel joined the toolbar here: its trash, its per-line deletes and the reply
+    // composer's send are all icon-only and were all sitting on `weak`.
+    const offenders = ['toolbar.js', 'changesPopover.js']
+      .filter(f => readFileSync(join(DIR, f), 'utf8').includes('COLORS.weak'));
+    expect(offenders).toEqual([]);
     expect(contrast(hexOf('label'), bar)).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -215,12 +232,32 @@ describe('naming — the chip and the surface it opens agree', () => {
   // DOM-only files that cannot be imported in the node test environment.
   const read = (f) => readFileSync(join(DIR, f), 'utf8');
 
+  const chipWord = () => read('toolbar.js').match(/label\.textContent\s*=\s*'([^']+)'/);
+
   it('the toolbar chip and the popover title use the same word', () => {
-    const chip = read('toolbar.js').match(/label\.textContent\s*=\s*'([^']+)'/);
+    const chip = chipWord();
     const popover = read('changesPopover.js').match(/title\.textContent\s*=\s*'([^']+)'/);
     expect(chip).toBeTruthy();
     expect(popover).toBeTruthy();
     expect(`chip=${chip[1]} popover=${popover[1]}`).toBe(`chip=${chip[1]} popover=${chip[1]}`);
+  });
+
+  // The pair above was the only thing guarded, so two strings drifted anyway: the empty
+  // state said "No changes yet" and its button said "Import comments" while the chip and
+  // the header both said Edits. D28 settled the word; this makes the guard cover every
+  // place a reader actually meets it. D18 keeps "Import" over "Paste" — only the noun is
+  // being pinned here.
+  it('every Import affordance names the same thing the chip does', () => {
+    const chip = chipWord()[1].toLowerCase();
+    const found = [...read('changesPopover.js').matchAll(/'Import ([a-z]+)'/g)].map(m => m[1]);
+    expect(found.length).toBeGreaterThan(0);
+    expect([...new Set(found)]).toEqual([chip]);
+  });
+
+  // The empty state is the first surface a receiver ever sees. Naming the list something
+  // else there is the same bug as naming it something else on the chip.
+  it('the empty state does not invent a rival noun for the list', () => {
+    expect(read('changesPopover.js')).not.toMatch(/'No (changes|comments|notes|edits) yet/);
   });
 });
 

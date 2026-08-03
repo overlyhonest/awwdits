@@ -77,9 +77,15 @@ function ensureStyle() {
   const s = document.createElement('style');
   s.id = STYLE_ID;
   s.textContent =
-    `#${LAYER_ID} .awd-msg{display:flex;gap:6px;align-items:flex-start;padding:5px 0 5px 9px;` +
-      'border-left:2px solid transparent}' +
-    `#${LAYER_ID} .awd-msg[data-received]{border-left-color:${COMMENT.solid}}` +
+    // Provenance is a named ground, not a magenta rail (D38). The rail lived here as well
+    // as in the panel, so removing it from one surface and not the other would have left
+    // the product saying "this came from the other side" two different ways. Same token,
+    // same words, both places.
+    `#${LAYER_ID} .awd-msg{display:flex;gap:6px;align-items:flex-start;padding:5px 9px;border-radius:8px}` +
+    `#${LAYER_ID} .awd-msg[data-received]{background:${COLORS.received}}` +
+    // The composer had no focus ring at all. Same recipe the panel uses.
+    `#${LAYER_ID} :focus-visible{outline:2px solid ${COLORS.focusRing};outline-offset:2px}` +
+    `#${LAYER_ID} button::-moz-focus-inner{border:0}` +
     `#${LAYER_ID} .awd-msg-acts{display:flex;gap:2px;opacity:0;transition:opacity .1s;flex:none}` +
     `#${LAYER_ID} .awd-msg:hover .awd-msg-acts{opacity:1}` +
     `#${LAYER_ID} .awd-msg-act{width:18px;height:18px;display:grid;place-items:center;padding:0;border:none;` +
@@ -374,9 +380,9 @@ function actionBtn(svg, tip, danger, onClick) {
 function metaLine(item) {
   const meta = document.createElement('div');
   const when = relativeTime(item.at);
-  // The rail is the primary "this came from someone else" marker; the word is the
-  // fallback for anyone who can't distinguish it by colour.
-  meta.textContent = [item.received ? 'received' : '', when].filter(Boolean).join(' · ');
+  // The ground carries provenance and the word names it — neither alone is enough. The
+  // word matches the panel's exactly: "their" is a side, not a person (D38).
+  meta.textContent = [item.received ? 'Their reply' : '', when].filter(Boolean).join(' · ');
   meta.style.cssText = `font:${SIZE.sm}/1.4 ${FONT.mono};color:${COLORS.label};margin-top:2px`;
   return meta;
 }

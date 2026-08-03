@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Awwdits",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "minimum_chrome_version": "111",
   "description": "Review any live page: comment on elements, tweak the CSS, and hand it off to a developer or an LLM as structured text.",
   "icons": {
@@ -32,9 +32,15 @@
   ],
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content-script.js"],
-      "css": ["content-styles.css"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content-script.js"
+      ],
+      "css": [
+        "content-styles.css"
+      ],
       "run_at": "document_idle"
     }
   ],
@@ -43,8 +49,17 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["sidebar.html", "sidebar.js", "sidebar.css", "*.js", "*.css", "fonts/*.woff2"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "sidebar.html",
+        "sidebar.js",
+        "sidebar.css",
+        "*.js",
+        "*.css",
+        "fonts/*.woff2"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ]
 }

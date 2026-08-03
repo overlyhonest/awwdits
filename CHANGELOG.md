@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-08-04
+
 ### Added
 - **Hand a review to someone else.** The text you copy now carries a compact, machine-readable copy of the same notes on its last line. Send the whole message anywhere — Slack, a ticket, email — and whoever receives it opens awwdits on that page, hits **Import comments** in the changes popover, and imports it: same pins, same threads, same proposed style edits. They reply in the thread and send it back. It works across machines and across origins (a review taken on staging imports onto `localhost`), pasting the same review twice is a no-op, and nothing leaves your machine to make it work — the review travels in your own clipboard. No new browser permission.
 - **Comments are threads.** An element holds a conversation rather than one field: click its pin to see every message and every style edit made to it, in order, with a reply box underneath. Messages that arrived from someone else's review carry a magenta rail, so your notes stay distinguishable from theirs without needing names. Existing comments migrate silently into single-message threads.
@@ -19,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Copy and Import are named for what they do, and only appear when they can do it.** "Paste" is now **Import comments**. Copy hides itself when there is nothing to copy, the way the clear button already did. Import sits in the header once you have notes, and becomes a full-size button in the empty state — one action, one place, never both at once.
 - **The empty changes list no longer looks like an error.** It led with a frowning document icon, the largest thing in the panel, for what is simply the normal first-run state. It now shows the two glyphs it actually names — the same pencil and speech-bubble chips your notes will appear with.
 - **A note keeps its number when it can't be placed.** Pin numbers used to be an accident of render order, so one note going missing silently renumbered every pin after it. Numbers are now fixed, and the gap on the page is explained by the same number appearing on the note's row in the popover.
+
+- **The panel that opens on an element has been rebuilt.** It used to show everything it could find — 127 rows across the element types it handles. That is what DevTools already does better, and every row spent on it made the rows you actually came for harder to find. It now shows 66, chosen rather than collected: no row for a value you can see on the page, none for a default like `none`, `auto` or `0px`, and none repeating something stated elsewhere in the panel.
+- **Editing is the same panel, not a different one.** Inspect and Edit are two modes of one surface rather than two layouts that drifted apart. Anything with four sides — padding, margin, corner radius — is one control instead of four fields, any number can be changed by dragging across it as well as typing, and the contrast row reports what it measures without telling you what to do about it.
+- **The changes list has been redesigned.** It is the index of your review, the thing you copy from, and where notes go when their element can no longer be found — so it now looks like one surface with those three jobs instead of a list that grew.
+- **Confirmations are part of awwdits now.** Clearing a review used to raise the browser's own grey dialog box, which appears at the top of the screen, cannot be styled, and looks like the page is warning you rather than the extension. Those are now awwdits' own cards.
+- **On a narrow window, the panel stands down instead of covering the page.** Below roughly 860px a 300px panel takes most of the screen it is meant to sit beside — on a phone width it covers 83% of it. It no longer opens there, and says so once rather than leaving a click with no result. **Hovering, measuring and commenting all keep working**, so a narrow layout can still be reviewed; widen the window and the panel comes back on whatever you had selected.
 
 ### Fixed
 - **A second comment on an element no longer replaces the first.** `Cmd`/`Ctrl`+`Shift`-clicking an already-commented element opened a blank composer, so saving overwrote the existing comment with no warning. It now continues the thread.
@@ -89,6 +97,8 @@ First release. Review any live page:
 - **Edit** — change CSS live; every change is tracked.
 - **Changes** — export the whole review as structured text a developer or an LLM can act on.
 
+[1.3.0]: https://github.com/overlyhonest/awwdits/releases/tag/v1.3.0
+[1.2.1]: https://github.com/overlyhonest/awwdits/releases/tag/v1.2.1
 [1.2.0]: https://github.com/overlyhonest/awwdits/releases/tag/v1.2.0
 [1.1.2]: https://github.com/overlyhonest/awwdits/releases/tag/v1.1.2
 [1.1.1]: https://github.com/overlyhonest/awwdits/releases/tag/v1.1.1

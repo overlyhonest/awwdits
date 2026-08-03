@@ -1,5 +1,6 @@
 import { useRef, useLayoutEffect } from 'react';
 import { FONT, COLOR } from '../redesign/tokens.js';
+import CopyValue from '../Inspector/CopyValue.jsx';
 import InspectorPanel from '../Inspector/InspectorPanel.jsx';
 import EditorPanel from '../Editor/EditorPanel.jsx';
 import InspectEmptyState from '../redesign/InspectEmptyState.jsx';
@@ -36,7 +37,7 @@ function PathBar({ element, ancestors, onSelectAncestor }) {
                     border: 'none',
                     cursor: 'pointer',
                     fontFamily: FONT.mono,
-                    fontSize: 11,
+                    fontSize: 12,
                     lineHeight: '16px',
                     color: COLOR.foregroundLabel,
                     padding: 0,
@@ -45,18 +46,23 @@ function PathBar({ element, ancestors, onSelectAncestor }) {
                 >
                   {anc.label}
                 </button>
-                <span style={{ color: COLOR.foregroundSubtle, fontSize: 11 }}>/</span>
+                <span style={{ color: COLOR.foregroundMuted, fontSize: 12 }}>/</span>
               </span>
             ))}
-            <span style={{
-              fontFamily: FONT.mono,
-              fontSize: 11,
-              lineHeight: '16px',
-              color: COLOR.foreground,
-              whiteSpace: 'nowrap',
-            }}>
-              {element.selector || element.tag || 'element'}
-            </span>
+            {/* The address, and the ONLY place the selector is stated. `ElementSummary`
+                repeated it 20px lower in a 40px row whose right-hand slot had been empty
+                since the stray count was removed — so the copy it offered moves here
+                (audit B2). */}
+            <CopyValue
+              value={element.selector || element.tag || 'element'}
+              style={{
+                fontFamily: FONT.mono,
+                fontSize: 12,
+                lineHeight: '16px',
+                color: COLOR.foreground,
+                whiteSpace: 'nowrap',
+              }}
+            />
           </div>
         </div>
       </div>
@@ -74,6 +80,7 @@ function InspectZone({
   onSelectAncestor,
   onApplyStyle,
   onApplyText,
+  edits,
   blocked,
 }) {
   if (!selected) {
@@ -98,6 +105,7 @@ function InspectZone({
           data={selected}
           onApplyStyle={onApplyStyle}
           onApplyText={onApplyText}
+          edits={edits}
           blocked={blocked}
         />
       ) : (

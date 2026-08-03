@@ -15,9 +15,12 @@
 import { COLORS, COMMENT, FONT, SIZE, SURFACE, ensureOverlayFonts } from './overlayTokens.js';
 import { timelineOf, threadOf, recordKey, newMessageId } from '../sidebar/notes/recordOps.js';
 import { numberNotes } from '../sidebar/notes/noteNumbers.js';
+import { rowShape } from '../sidebar/notes/panelRow.js';
 import { describeNote } from '../sidebar/notes/describeNote.js';
 import { anchorRef, resolveAnchor } from '../utils/helpers/domPath.js';
 import { attachTooltip } from './tooltip.js';
+import { confirmAction } from './confirmDialog.js';
+import { DIALOG_CLASS } from './dialog.js';
 
 const POP_ID = 'awwdits-changes-pop';
 const STYLE_ID = 'awwdits-changes-pop-style';
@@ -34,7 +37,6 @@ const replyDrafts = new Map();       // record key → unsent text
 const replyOptimistic = new Map();   // record key → messages sent but not yet echoed back
 
 const SVG_PENCIL = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M4 20.5V16.6L15 5.6l3.9 3.9L7.9 20.5H4zM16.4 4.2 18 2.6a1.4 1.4 0 0 1 2 0l1.9 1.9a1.4 1.4 0 0 1 0 2l-1.6 1.6z"/></svg>';
-const SVG_MSG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-4 3.5A.6.6 0 0 1 4 21z"/></svg>';
 const SVG_TRASH = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M20 6a1 1 0 0 1 .117 1.993l-.117 .007h-.081l-.919 11a3 3 0 0 1 -2.824 2.995l-.176 .005h-8c-1.598 0 -2.904 -1.249 -2.992 -2.75l-.005 -.167l-.923 -11.083h-.08a1 1 0 0 1 -.117 -1.993l.117 -.007zm-6 -4a2 2 0 0 1 2 2a1 1 0 0 1 -1.993 .117l-.007 -.117h-4l-.007 .117a1 1 0 0 1 -1.993 -.117a2 2 0 0 1 1.85 -1.995l.15 -.005z"/></svg>';
 const SVG_X = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const SVG_SEND = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M4.6 3.1 21 11a1.1 1.1 0 0 1 0 2L4.6 20.9a1 1 0 0 1-1.4-1.2L5.5 13H12a1 1 0 0 0 0-2H5.5L3.2 4.3a1 1 0 0 1 1.4-1.2z"/></svg>';
@@ -44,26 +46,64 @@ function ensureStyle() {
   const s = document.createElement('style');
   s.id = STYLE_ID;
   s.textContent =
-    `#${POP_ID} .awd-rec{border-radius:9px;padding:9px 10px;display:flex;gap:10px;position:relative}` +
+    `#${POP_ID} .awd-rec{border-radius:9px;padding:9px 10px;display:flex;gap:10px;align-items:flex-start;` +
+      'position:relative;cursor:pointer}' +
     `#${POP_ID} .awd-rec:hover{background:${COLORS.hover}}` +
-    `#${POP_ID} .awd-del{opacity:0;transition:opacity .1s;color:${COLORS.weak};background:none;border:none;cursor:pointer;` +
-      `display:grid;place-items:center;flex:none;border-radius:5px;padding:0}` +
-    `#${POP_ID} .awd-rec:hover .awd-del{opacity:1}` +
+
+    // Every focusable thing in the panel draws the same ring: 2px of white, held 2px off
+    // the control so a hovered row's fill still shows through the gap. `outline`, not the
+    // toolbar's layered box-shadow — see the note above FOCUS_RING.
+    `#${POP_ID} :focus-visible{${FOCUS_RING}}` +
+    `#${POP_ID} button::-moz-focus-inner{border:0}` +
+
+    // The delete controls hold their space at rest and appear on hover, so nothing in the
+    // row shifts under the pointer. `label`, not `weak`: an icon-only control carries a
+    // button label's whole meaning and is held to a label's contrast (D25).
+    `#${POP_ID} .awd-del{opacity:0;transition:opacity .1s;color:${COLORS.label};background:none;border:none;` +
+      'cursor:pointer;display:grid;place-items:center;flex:none;border-radius:5px;padding:0}' +
+    `#${POP_ID} .awd-rec:hover .awd-del,#${POP_ID} .awd-del:focus-visible{opacity:1}` +
     `#${POP_ID} .awd-del:hover{color:${COLORS.danger};background:${COLORS.dangerMuted}}` +
-    `#${POP_ID} .awd-line{display:flex;align-items:flex-start;gap:6px;border-left:2px solid transparent;padding-left:7px;` +
-      'margin-left:-9px}' +
-    `#${POP_ID} .awd-line[data-received]{border-left-color:${COMMENT.solid}}` +
+
+    // No magenta rail: provenance is a named ground now (D38). The rail read as decoration
+    // to everyone who saw it, including the person who drew it.
+    `#${POP_ID} .awd-line{display:flex;align-items:flex-start;gap:6px}` +
     `#${POP_ID} .awd-line .awd-del{width:16px;height:16px;margin-top:1px}` +
     `#${POP_ID} .awd-grp{width:20px;height:20px}` +
-    `#${POP_ID} .awd-ghost{font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};border:1px solid ${COLORS.border};` +
-      'border-radius:7px;padding:5px 11px;background:transparent;cursor:pointer;transition:background .12s,color .12s}' +
-    `#${POP_ID} .awd-ghost:hover{color:${COLORS.fg};background:${COLORS.hover}}` +
+
+    // Two ranks of button, one step apart, with no fill on either — Copy outranks Import
+    // by keeping a stronger border and stepping to `fg` (audit I3).
+    `#${POP_ID} .awd-ghost{font:${SIZE.sm} ${FONT.mono};color:${COLORS.fg};border:1px solid ${COLORS.borderStrong};` +
+      'border-radius:7px;padding:5px 12px;background:transparent;cursor:pointer;transition:background .12s,color .12s}' +
+    `#${POP_ID} .awd-ghost:hover{background:${COLORS.hover}}` +
+    `#${POP_ID} .awd-plain{font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};border:none;border-radius:6px;` +
+      'padding:5px 4px;background:transparent;cursor:pointer;transition:color .12s}' +
+    `#${POP_ID} .awd-plain:hover{color:${COLORS.fg}}` +
+
     `#${POP_ID} .awd-mini{font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};border:none;background:transparent;` +
       'cursor:pointer;padding:3px 0;transition:color .12s}' +
     `#${POP_ID} .awd-mini:hover{color:${COLORS.fg};text-decoration:underline;text-underline-offset:3px}` +
-    `#${POP_ID} .awd-sec{font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};padding:10px 10px 4px}`;
+
+    // Sticky, so a count is always on screen while the list scrolls under it (audit I4).
+    // The backdrop has to be opaque or rows read straight through the words; inside the
+    // unplaced group it is the bar with that group's ground painted back over it, so the
+    // header does not cut a lighter notch out of the ground it sits on.
+    `#${POP_ID} .awd-sec{font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};padding:12px 10px 7px;` +
+      `position:sticky;top:0;z-index:1;background:${COLORS.bg}}` +
+    `#${POP_ID} .awd-group{background:${COLORS.group};border-radius:11px;padding:2px 0 4px}` +
+    `#${POP_ID} .awd-group .awd-sec{background:linear-gradient(${COLORS.group},${COLORS.group}),${COLORS.bg}}` +
+
+    // A list you can count. Between records only — a divider after the last one would be
+    // drawing a boundary with nothing on the far side of it.
+    `#${POP_ID} .awd-hair{height:1px;background:${COLORS.divider};opacity:.55;flex:none}`;
   document.head.appendChild(s);
 }
+
+// The panel's focus ring. Same white 2px stroke the toolbar uses (D30), drawn with
+// `outline` rather than the toolbar's layered box-shadow for one reason: the toolbar's
+// inner layer is bar-coloured, which is correct on a bar and wrong on a row, where it
+// would cut a dark line through the hover fill. `outline-offset` leaves that gap
+// transparent instead. A stroke, never a fill — a fill is eaten by the hover surface.
+const FOCUS_RING = `outline:2px solid ${COLORS.focusRing};outline-offset:2px`;
 
 export function initChangesPopover(o = {}) {
   opts = o;
@@ -91,8 +131,6 @@ function flushPending() {
   close(); open(next);
 }
 
-function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-
 function open(records) {
   close();
   latest = records || [];
@@ -117,10 +155,13 @@ function open(records) {
   // Copy — take one in, hand one over. With none, the empty state carries a full-size
   // version of it, and repeating it up here would be two buttons for one action.
   if (records.length) {
+    // Plain text, no border: Copy is the outbox's whole point — it is why you were made to
+    // open this panel at all (D27) — so it takes the border and Import steps back to text.
+    // Rank without a fill; a filled control here would outshout the review itself.
     const importBtn = document.createElement('button');
-    importBtn.type = 'button'; importBtn.textContent = 'Import'; importBtn.className = 'awd-ghost';
+    importBtn.type = 'button'; importBtn.textContent = 'Import'; importBtn.className = 'awd-plain';
     attachTooltip(importBtn, {
-      label: 'Import comments',
+      label: 'Import edits',
       detail: 'Paste a review someone copied out of awwdits.',
     });
     importBtn.addEventListener('click', () => { if (opts.onPaste) opts.onPaste(); });
@@ -150,16 +191,31 @@ function open(records) {
   }
 
   if (records.length) {
+    // Past a hairline, and unbordered. The separator is the point: clearing the whole
+    // review is destructive and irreversible, so it sits outside the pair of ordinary
+    // actions and a click on it needs a deliberate reach.
+    const sep = document.createElement('div');
+    sep.style.cssText = `width:1px;height:18px;flex:none;background:${COLORS.divider}`;
+    head.appendChild(sep);
+
     const clearBtn = document.createElement('button'); clearBtn.type = 'button';
     clearBtn.setAttribute('aria-label', 'Clear all');
     attachTooltip(clearBtn, { label: 'Clear all', detail: 'Deletes every note and edit on this page.' });
     clearBtn.innerHTML = SVG_TRASH;
-    clearBtn.style.cssText = `width:28px;height:28px;display:grid;place-items:center;color:${COLORS.weak};border:1px solid ${COLORS.border};` +
-      'border-radius:7px;background:transparent;cursor:pointer;transition:background .12s,color .12s';
+    clearBtn.style.cssText = 'width:20px;height:20px;flex:none;display:grid;place-items:center;border:none;' +
+      `border-radius:6px;background:transparent;color:${COLORS.label};cursor:pointer;transition:background .12s,color .12s`;
     clearBtn.addEventListener('mouseenter', () => { clearBtn.style.color = COLORS.danger; clearBtn.style.background = COLORS.dangerMuted; });
-    clearBtn.addEventListener('mouseleave', () => { clearBtn.style.color = COLORS.weak; clearBtn.style.background = 'transparent'; });
-    clearBtn.addEventListener('click', () => {
-      if (window.confirm('Clear all tracked changes and comments for this page?')) { opts.onClearAll && opts.onClearAll(); close(); }
+    clearBtn.addEventListener('mouseleave', () => { clearBtn.style.color = COLORS.label; clearBtn.style.background = 'transparent'; });
+    // Was `window.confirm` — a browser chrome bar erupting out of the top of the screen,
+    // in the OS's typeface, while the surface that asked for it sits in dark chrome 300px
+    // below. The body says what D10 promises: this is recoverable by re-importing.
+    clearBtn.addEventListener('click', async () => {
+      const yes = await confirmAction({
+        title: 'Clear this review?',
+        body: 'Deletes every note and edit on this page. Importing the same review again will bring them back.',
+        confirmLabel: 'Clear all',
+      });
+      if (yes) { opts.onClearAll && opts.onClearAll(); close(); }
     });
     head.appendChild(clearBtn);
   }
@@ -167,7 +223,7 @@ function open(records) {
 
   // list
   const list = document.createElement('div');
-  list.style.cssText = 'overflow:auto;padding:6px';
+  list.style.cssText = 'overflow:auto;padding:0 6px 6px;flex:1;min-height:0';
   if (!records.length) {
     list.appendChild(emptyState());
   } else {
@@ -179,20 +235,56 @@ function open(records) {
     const placed = [], unplaced = [];
     for (const rec of records) (resolveAnchor(anchorRef(rec)) ? placed : unplaced).push(rec);
 
-    // Headers only when there's actually a split — an unlabelled group sitting above a
-    // labelled one reads as an accident, and with nothing missing there's nothing to say.
-    if (unplaced.length) list.appendChild(section('On this page', placed.length, false));
-    placed.forEach(rec => list.appendChild(row(rec, { numbers })));
+    // The header renders whenever there is anything under it, split or no split. It used
+    // to appear only when something was missing, which gave the same panel two structures
+    // and made the ordinary case the unlabelled one (audit C2).
+    if (placed.length) {
+      list.appendChild(section('On this page', placed.length));
+      appendRows(list, placed, rec => row(rec, { numbers }));
+    }
     if (unplaced.length) {
-      list.appendChild(section('Not on this page', unplaced.length, placed.length > 0));
-      unplaced.forEach(rec => list.appendChild(row(rec, { numbers, unplaced: true })));
+      // The whole group sits on its own ground and says it once, instead of every row
+      // repeating the fact in a 340px column (D38).
+      const group = document.createElement('div');
+      group.className = 'awd-group';
+      group.appendChild(section('Not on this page', unplaced.length));
+      appendRows(group, unplaced, rec => row(rec, { numbers, unplaced: true }));
+      list.appendChild(group);
     }
   }
   pop.appendChild(list);
+  pop.appendChild(footFade(list));
 
   document.body.appendChild(pop);
   place();
   setTimeout(() => document.addEventListener('mousedown', onDocDown, true), 0);
+}
+
+// Rows with a hairline between them and none after the last — a divider past the final
+// record draws a boundary with nothing on the other side of it.
+function appendRows(parent, records, render) {
+  records.forEach((rec, i) => {
+    if (i) { const hr = document.createElement('div'); hr.className = 'awd-hair'; parent.appendChild(hr); }
+    parent.appendChild(render(rec));
+  });
+}
+
+// Six records make 648px of content in a 307px viewport, and nothing used to say the list
+// continued — the last row simply stopped at the panel's edge, which reads as the end
+// (audit I4). Only shown while there is actually more below: a fade over the true last row
+// would be saying the same untrue thing in the opposite direction.
+function footFade(list) {
+  const fade = document.createElement('div');
+  fade.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:28px;pointer-events:none;' +
+    `opacity:0;transition:opacity .15s;background:linear-gradient(${COLORS.fade},${COLORS.bg})`;
+  const sync = () => {
+    const more = list.scrollHeight - list.clientHeight - list.scrollTop > 1;
+    fade.style.opacity = more ? '1' : '0';
+  };
+  list.addEventListener('scroll', sync, { passive: true });
+  // After layout — scrollHeight is 0 until the panel is in the document.
+  requestAnimationFrame(sync);
+  return fade;
 }
 
 // Nothing has gone wrong here — an empty list on first run is the expected state, so it
@@ -207,36 +299,80 @@ function open(records) {
 function emptyState() {
   const empty = document.createElement('div');
   empty.style.cssText =
-    'padding:30px 20px 26px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center';
+    'padding:26px 20px 24px;display:flex;flex-direction:column;align-items:center;gap:17px;text-align:center';
 
-  const marks = document.createElement('div');
-  marks.style.cssText = 'display:flex;gap:6px';
-  [SVG_PENCIL, SVG_MSG].forEach(svg => {
-    const chip = document.createElement('span');
-    chip.style.cssText = 'width:26px;height:26px;border-radius:7px;display:grid;place-items:center;' +
-      `background:${COLORS.active};color:${COLORS.label}`;
-    chip.innerHTML = svg;
-    marks.appendChild(chip);
-  });
-  empty.appendChild(marks);
+  empty.appendChild(pageMiniature());
 
-  const msg = document.createElement('div');
-  msg.style.cssText = `font:${SIZE.md}/1.55 ${FONT.sans};color:${COLORS.label};max-width:210px`;
-  msg.append('No changes yet. Edit a value or', document.createElement('br'), 'leave a comment.');
-  empty.appendChild(msg);
+  // Import leads. The receiver lands here with someone else's review in the clipboard and
+  // has no other route in; the reviewer's instruction is the quieter second line.
+  const copy = document.createElement('div');
+  copy.style.cssText = `font:${SIZE.md} ${FONT.sans};color:${COLORS.label};width:206px;` +
+    'display:flex;flex-direction:column;gap:2px';
+  const lead = document.createElement('div');
+  lead.textContent = 'Nothing here yet.';
+  const sub = document.createElement('div');
+  sub.textContent = 'Comment on the page, or paste a review someone sent you.';
+  sub.style.opacity = '.72';
+  copy.append(lead, sub);
+  empty.appendChild(copy);
 
   const importBtn = document.createElement('button');
   importBtn.type = 'button';
-  importBtn.textContent = 'Import comments';
+  importBtn.textContent = 'Import edits';
   importBtn.className = 'awd-ghost';
+  importBtn.style.padding = '8px 16px';
   attachTooltip(importBtn, {
-    label: 'Import comments',
+    label: 'Import edits',
     detail: 'Paste a review someone copied out of awwdits.',
   });
   importBtn.addEventListener('click', () => { if (opts.onPaste) opts.onPaste(); });
   empty.appendChild(importBtn);
 
   return empty;
+}
+
+// A page in miniature with one element picked, drawn in awwdits' own selection language —
+// a box with a fill and a mono badge naming the selector, which is what content-highlight
+// puts on a real page (D40). Not a skeleton of rows: what a note is attached to is the
+// thing both people have to understand, and that is the gesture worth previewing.
+//
+// Entirely monochrome, and everything but the badge stays below `fg` — an earlier pass at
+// full foreground read as harsh. The badge is 9px, a named exception to the 11/12/13
+// scale (D42): it is a drawing of text at miniature scale, never real UI text.
+function pageMiniature() {
+  const bar = (w, h, r, bg) => {
+    const el = document.createElement('div');
+    el.style.cssText = `width:${w};height:${h}px;border-radius:${r}px;flex:none;background:${bg}`;
+    return el;
+  };
+
+  const scene = document.createElement('div');
+  scene.style.cssText = `width:148px;box-sizing:border-box;background:${COLORS.recess};` +
+    `border:1px solid ${COLORS.border};border-radius:10px;padding:13px 13px 14px;` +
+    'display:flex;flex-direction:column;align-items:flex-start;gap:9px';
+
+  scene.appendChild(bar('49px', 6, 99, COLORS.border));
+
+  const picked = document.createElement('div');
+  picked.style.cssText = 'width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:4px';
+
+  const badge = document.createElement('div');
+  badge.textContent = 'h1.hero';
+  badge.style.cssText = `font:9px ${FONT.mono};letter-spacing:.09px;line-height:1.4;color:${COLORS.fg};` +
+    `background:${COLORS.badge};border-radius:4px;padding:2px 6px;white-space:nowrap`;
+  picked.appendChild(badge);
+
+  const selection = document.createElement('div');
+  selection.style.cssText = `width:100%;box-sizing:border-box;background:${COLORS.received};` +
+    `border:1px solid ${COLORS.edge};border-radius:3px;padding:4px 5px`;
+  selection.appendChild(bar('100%', 8, 99, COLORS.raised));
+  picked.appendChild(selection);
+  scene.appendChild(picked);
+
+  scene.appendChild(bar('105px', 6, 99, COLORS.border));
+  scene.appendChild(bar('76px', 6, 99, COLORS.border));
+  scene.appendChild(bar('46px', 11, 3, COLORS.hover));
+  return scene;
 }
 
 function delBtn(extraClass, svg, tip, onClick) {
@@ -323,15 +459,21 @@ function scopePill(rec) {
     label: 'Scope of this change',
     detail: 'Apply it to this element only, or to every similar element on the page.',
   });
-  scope.style.cssText = `font:${SIZE.sm} ${FONT.mono};border:1px solid ${COLORS.border};border-radius:6px;` +
-    'padding:1px 7px;cursor:pointer;flex:none;white-space:nowrap;transition:background .12s,color .12s';
-  // At rest, a filled pill for 'all similar', a bordered (label-colour) pill for 'this
-  // element' — bordered + label-weight so it reads as a control, not static text. On hover
-  // the surface lifts (matching the popover's other buttons), making it clearly clickable.
+  scope.style.cssText = `font:${SIZE.sm} ${FONT.mono};border-radius:6px;` +
+    'padding:1px 7px;cursor:pointer;flex:none;white-space:nowrap;transition:background .12s,color .12s,border-color .12s';
+  // Bordered, never filled. The fill it used to carry made the least important thing in
+  // the row the brightest mark in the panel (audit V2) — and it was `COLORS.active`, which
+  // is the "a tool is ON" signal and belongs to the toolbar. 'all similar' earns the rank
+  // it needs from the stronger border and `fg` instead.
+  //
+  // Hover lifts the surface rather than changing the text. Without that, 'all similar' had
+  // NO visible hover at all: its resting state already uses `fg`, so there was nothing left
+  // for the pointer to change.
   const paintScope = () => {
     const active = cur === 'similar';
-    scope.style.color = (active || hovering) ? COLORS.fg : COLORS.label;
-    scope.style.background = active ? COLORS.active : (hovering ? COLORS.hover : 'transparent');
+    scope.style.color = active ? COLORS.fg : COLORS.label;
+    scope.style.border = `1px solid ${active ? COLORS.borderStrong : COLORS.border}`;
+    scope.style.background = hovering ? COLORS.hover : 'transparent';
   };
   paintScope();
   scope.addEventListener('mouseenter', () => { hovering = true; paintScope(); });
@@ -348,27 +490,52 @@ function scopePill(rec) {
 }
 
 // A plain count, not a pill — chrome stays monochrome and undecorated (DESIGN_SYSTEM).
-function section(title, count, divider) {
+// Sentence case; uppercase letterspaced mono was proposed for these and rejected (D41).
+function section(title, count) {
   const h = document.createElement('div');
   h.className = 'awd-sec';
   h.textContent = `${title} · ${count}`;
-  if (divider) h.style.borderTop = `1px solid ${COLORS.divider}`;
   return h;
 }
 
-// The note's number, shown on both kinds of row. On a placed row it matches its pin; on
-// an unplaced one it's the answer to "the page shows 1, 2, 4 — where's 3?", which only
-// works if both read at the same weight — so no dimming for the unplaced ones.
-function numberTag(n) {
+// The row's leading slot, always 19px and always occupied, so every row's body starts on
+// the same column. What goes in it is decided by `rowShape` — see panelRow.js for the
+// rule. The three pictures:
+//
+//   pin     the comment gradient and the note's number — there IS a pin to travel to
+//   sunken  the same number and shape on a ground darker than the bar — there is not (D39)
+//   pencil  a bordered glyph, for a record that only ever held edits and never had a
+//           number to show (audit C3)
+//
+// The number reads at the same weight in all cases: on an unplaced row it is the answer to
+// "the page shows 1, 2, 4 — where's 3?", which dimming it would undo.
+function gutter(kind, n) {
   const el = document.createElement('span');
-  el.textContent = n;
-  el.style.cssText = `font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};flex:none;` +
-    'min-width:12px;text-align:right;margin-top:3px';
+  const base = 'width:19px;height:19px;flex:none;display:grid;place-items:center;box-sizing:border-box;';
+  if (kind === 'pencil') {
+    el.style.cssText = base + `border-radius:6px;border:1px solid ${COLORS.border};color:${COLORS.label}`;
+    el.innerHTML = SVG_PENCIL;
+    return el;
+  }
+  const placed = kind === 'pin';
+  el.style.cssText = base + `border-radius:99px;font:${SIZE.sm} ${FONT.mono};` +
+    (placed ? `background:${COMMENT.gradient};color:${COMMENT.onPin}` : `background:${COLORS.sunken};color:${COLORS.label}`);
+  el.textContent = n || '';
   return el;
 }
 
 function row(rec, { numbers, unplaced = false } = {}) {
   const r = document.createElement('div'); r.className = 'awd-rec';
+  // A row is the thing you tab through to reach a note, so it is the panel's most
+  // important focus target — and until now the panel had none at all (D30).
+  r.tabIndex = 0;
+  r.setAttribute('role', 'button');
+  r.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target !== r) return;                 // a control inside the row handles its own
+    e.preventDefault();
+    r.click();
+  });
   // An unplaced row has nothing to scroll to, so the click can't mean "go there". It
   // opens the reply box instead — the one thing you CAN still do with the note.
   if (unplaced) {
@@ -385,23 +552,20 @@ function row(rec, { numbers, unplaced = false } = {}) {
     });
   }
 
-  // Chrome stays monochrome (DESIGN_SYSTEM: "semantic colors are findings, never chrome
-  // decoration") — the pencil vs speech-bubble glyph already tells the two row types apart,
-  // so the tint it used to carry was redundant.
   const key = recordKey(rec);
-  const timeline = timelineOf(rec).concat(pendingReplies(rec, key));
-  const hasComment = timeline.some(i => i.kind === 'message');
-  const icon = document.createElement('span');
-  icon.style.cssText = 'width:22px;height:22px;border-radius:6px;flex:none;display:grid;place-items:center;margin-top:1px;' +
-    `background:${COLORS.active};color:${COLORS.label}`;
-  icon.innerHTML = hasComment ? SVG_MSG : SVG_PENCIL;
+  const pending = pendingReplies(rec, key);
+  const timeline = timelineOf(rec).concat(pending);
+  const shape = rowShape(rec, { placed: !unplaced, pendingMessages: pending.length });
 
-  const body = document.createElement('div'); body.style.cssText = 'min-width:0;flex:1';
+  const body = document.createElement('div');
+  body.style.cssText = 'min-width:0;flex:1;display:flex;flex-direction:column;gap:3px';
 
-  // identity line + group delete
+  // The address is a quiet header on top, where it has always been — the note below it is
+  // what steps up (D37). Change weight, not order: the address and the scope control are a
+  // header, and headers belong on top.
   const selLine = document.createElement('div'); selLine.style.cssText = 'display:flex;align-items:center;gap:6px';
   const sel = document.createElement('div');
-  sel.style.cssText = `font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};flex:1;` +
+  sel.style.cssText = `font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};flex:1;min-width:0;` +
     'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
   const desc = unplaced ? describeNote(rec) : null;
   if (desc && desc.known) {
@@ -410,15 +574,36 @@ function row(rec, { numbers, unplaced = false } = {}) {
     sel.appendChild(descLine(desc));
     attachTooltip(sel, { label: 'This note was on', detail: descTitle(desc, rec.selector) });
   } else {
-    sel.textContent = rec.selector;
-    attachTooltip(sel, { label: unplaced ? 'This note was on' : 'This element', detail: rec.selector });
+    // Truncate from the LEFT. `body > div:nth-child(3) > … > a.price-label` cut from the
+    // right leaves you with the part every row on the page shares; the leaf is the only
+    // token that says WHICH element this is (audit I5).
+    //
+    // The mechanism is two halves and both are load-bearing. `direction:rtl` on the box is
+    // what moves the ellipsis to the start — the ellipsis is placed at the end of the
+    // block's inline direction, and nothing else in CSS relocates it. But an rtl box also
+    // reorders the selector's own neutral characters: the leading `.` of `.card .lede` is
+    // a neutral between the paragraph edge and a letter, so it resolves to the paragraph
+    // direction and renders on the far side as `card .lede.`. The `<bdi>` isolates the
+    // text as its own ltr run, so it reads correctly inside an rtl box.
+    //
+    // `unicode-bidi:plaintext` on the box was the obvious answer and is the wrong one:
+    // it resolves the BOX's direction from the content, so the box becomes ltr again and
+    // the ellipsis goes straight back to the right. Verified in the browser, not reasoned.
+    const bdi = document.createElement('bdi');
+    bdi.textContent = rec.selector;
+    bdi.style.direction = 'ltr';
+    sel.appendChild(bdi);
+    sel.style.direction = 'rtl';
+    sel.style.textAlign = 'left';
+    attachTooltip(sel, { label: 'This element', detail: rec.selector });
   }
   selLine.appendChild(sel);
 
-  // Scope decides how broadly an edit applies, which is meaningless with no element to
-  // apply it to. The stored value is untouched — it still travels in the payload and
-  // still prints in the export; it just isn't editable while the element is missing.
-  if (!unplaced) selLine.appendChild(scopePill(rec));
+  // Scope governs an EDIT — exportNotes prints it under "the change to make" — so a
+  // comment-only row would be showing a control that cannot act (D17). And with no element
+  // on the page there is nothing to apply it to. The stored value is untouched either way:
+  // it still travels in the payload and still prints in the export.
+  if (shape.showScope) selLine.appendChild(scopePill(rec));
 
   // No "not on this page" pill here any more: the section header says it once, for the
   // whole group, instead of every row repeating it in a 340px column.
@@ -428,28 +613,36 @@ function row(rec, { numbers, unplaced = false } = {}) {
   selLine.appendChild(del);
   body.appendChild(selLine);
 
-  // One merged conversation per element: comments and the edits made to it, in the
-  // order they happened. A magenta rail marks anything that arrived via a pasted
-  // review, so your own notes are distinguishable from a teammate's at a glance.
+  // One merged conversation per element: comments and the edits made to it, in the order
+  // they happened. Anything that arrived in someone else's review sits on a named ground
+  // and says so in words — the magenta rail that used to mark it read as decoration to
+  // everyone who saw it, including the person who drew it (D38). "Their" is a side, not a
+  // person; the no-names rule still holds.
   timeline.forEach(item => {
-    const line = document.createElement('div'); line.className = 'awd-line'; line.style.marginTop = '3px';
-    if (item.received) line.dataset.received = '1';
+    const line = document.createElement('div'); line.className = 'awd-line';
 
     if (item.kind === 'message') {
-      // A comment is prose, not data — sans, not mono. Curly quotes: this is display text.
+      // The note is the largest text in the panel. The panel is an index, and what you
+      // steer by is what you wrote — not the selector you have never read (D37).
+      // A comment is prose, not data: sans, not mono, and curly quotes.
       const c = document.createElement('div');
-      c.style.cssText = `font:${SIZE.md} ${FONT.sans};color:${COLORS.fg};flex:1;word-break:break-word`;
+      c.style.cssText = `font:${SIZE.base} ${FONT.sans};color:${COLORS.fg};flex:1;min-width:0;word-break:break-word`;
       c.textContent = '“' + (item.text || '').trim() + '”';
-      line.appendChild(c);
+      if (item.received) {
+        const bubble = document.createElement('div');
+        bubble.style.cssText = `flex:1;min-width:0;display:flex;align-items:flex-start;gap:6px;` +
+          `background:${COLORS.received};border-radius:8px;padding:4px 8px 5px`;
+        const from = document.createElement('span');
+        from.textContent = 'Their reply';
+        from.style.cssText = `font:${SIZE.sm} ${FONT.mono};color:${COLORS.label};flex:none;white-space:nowrap`;
+        bubble.append(from, c);
+        line.appendChild(bubble);
+      } else {
+        line.appendChild(c);
+      }
       line.appendChild(delBtn('', SVG_X, 'Delete comment', () => opts.onDeleteMessage && opts.onDeleteMessage(rec, item.id)));
     } else {
-      // The strike-through carries "this was the old value" — the colour doesn't have to,
-      // so `before` sits at COLORS.label (5.77:1) rather than a grey that fails AA at 11px.
-      const d = document.createElement('div');
-      d.style.cssText = `font:${SIZE.sm} ${FONT.mono};color:${COLORS.fg};flex:1;word-break:break-word`;
-      d.innerHTML = esc(item.property) + ` <span style="color:${COLORS.label};text-decoration:line-through">` + esc(item.before || '—') +
-        `</span><span style="color:${COLORS.muted};margin:0 5px">→</span>` + esc(item.after);
-      line.appendChild(d);
+      line.appendChild(editLine(item));
       line.appendChild(delBtn('', SVG_X, 'Delete this change', () => opts.onDeleteEdit && opts.onDeleteEdit(rec, item.property)));
     }
     body.appendChild(line);
@@ -470,11 +663,44 @@ function row(rec, { numbers, unplaced = false } = {}) {
     if (replyOpenKey === key) body.appendChild(replyBox(rec, key));
   }
 
-  // Always reserve the slot, even for an edit-only record that never had a number, so
-  // every row's icon lines up down the column.
-  r.appendChild(numberTag((numbers && numbers.get(key)) || ''));
-  r.appendChild(icon); r.appendChild(body);
+  r.appendChild(gutter(shape.gutter, numbers && numbers.get(key)));
+  r.appendChild(body);
   return r;
+}
+
+// `padding  10px 18px → 12px 20px` — the property in one column, the whole before/after
+// pair in the other.
+//
+// The pair is one unbreakable run: it used to wrap, which put `10px` at the end of a line
+// and `18px` at the start of the next, reading as two values rather than one (audit V5).
+// So it truncates instead, and the full text goes in the tooltip.
+//
+// No strike-through on `before`. The arrow already carries the direction, and a line
+// through a value that is being ellipsized is noise on top of a truncation. The arrow
+// itself is `label`, not `muted` — muted is 3.15:1 and icons-only, and this is an 11px
+// glyph carrying the whole meaning of the line.
+function editLine(item) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = `font:${SIZE.sm} ${FONT.mono};flex:1;min-width:0;display:flex;gap:8px;align-items:baseline`;
+
+  const prop = document.createElement('span');
+  prop.textContent = item.property;
+  prop.style.cssText = `color:${COLORS.label};flex:none`;
+
+  const pair = document.createElement('span');
+  pair.style.cssText = `color:${COLORS.fg};flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
+  const was = document.createElement('span');
+  was.textContent = (item.before || '—') + ' → ';
+  was.style.color = COLORS.label;
+  pair.append(was, item.after == null ? '' : String(item.after));
+
+  attachTooltip(pair, {
+    label: item.property,
+    detail: `${item.before || '—'} → ${item.after}`,
+  });
+
+  wrap.append(prop, pair);
+  return wrap;
 }
 
 // Replies sent from this popover but not yet echoed back through CHANGES_SUMMARY. Without
@@ -525,10 +751,10 @@ function replyBox(rec, key) {
   attachTooltip(send, { label: 'Send', keys: ['↵'] });
   send.innerHTML = SVG_SEND;
   send.style.cssText = 'width:26px;height:26px;flex:none;display:grid;place-items:center;border:none;border-radius:7px;' +
-    `background:transparent;color:${COLORS.weak};cursor:pointer;transition:background .12s,color .12s`;
+    `background:transparent;color:${COLORS.label};cursor:pointer;transition:background .12s,color .12s`;
 
   const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(110, Math.max(36, ta.scrollHeight))}px`; };
-  const paint = () => { send.style.color = ta.value.trim() ? COMMENT.solid : COLORS.weak; };
+  const paint = () => { send.style.color = ta.value.trim() ? COMMENT.solid : COLORS.label; };
 
   const submit = () => {
     const text = ta.value.trim();
@@ -578,6 +804,10 @@ function place() {
 }
 
 function onDocDown(e) {
+  // A mousedown on a dialog this panel opened lands outside the panel's box but is not a
+  // click "outside" it. Without this, opening Import or Clear-all would dismiss the panel
+  // underneath — and cancelling would leave you with nothing, having changed nothing.
+  if (e.target.closest && e.target.closest('.' + DIALOG_CLASS)) return;
   const anchor = opts.getAnchor && opts.getAnchor();
   if (pop && !pop.contains(e.target) && !(anchor && anchor.contains(e.target))) close();
 }

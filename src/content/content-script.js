@@ -9,14 +9,18 @@ import { calculateHealthScore } from '../utils/analyzers/healthScorer.js';
 import { checkContrast } from '../utils/analyzers/contrastChecker.js';
 import { buildSelector } from '../utils/extractors/styleExtractor.js';
 import { buildPath, anchorRef, resolveAnchor } from '../utils/helpers/domPath.js';
-import { hasOwnText } from '../utils/helpers/elementText.js';
+import { hasOwnText, textChannel } from '../utils/helpers/elementText.js';
+import { compactColors } from '../utils/helpers/colorHelpers.js';
 import { initCommentOverlay, setComments, openComposerFor, pulsePin, closeEditors, refreshComposerThread } from './comment-overlay.js';
 import { initToolbar } from './toolbar.js';
 import { computeHeldTool, resolveEffective, commitOnUse } from './toolMode.js';
 import { initChangesPopover } from './changesPopover.js';
 import { initPasteReview } from './pasteReview.js';
-import { showPickHint, hidePickHint } from './pickHint.js';
+import { showPickHint, hidePickHint, showNotice } from './pickHint.js';
+import { panelFitsAt } from './panelFit.js';
 import { formatAll } from '../sidebar/notes/exportNotes.js';
+import { importSummary } from '../sidebar/notes/importedEdits.js';
+import { applyImportedEdits } from './applyImported.js';
 import { appendPayload } from '../sidebar/notes/reviewPayload.js';
 import { recordKey } from '../sidebar/notes/recordOps.js';
 import { COLORS, SHADOW } from './overlayTokens.js';
@@ -141,19 +145,64 @@ function injectSidebar() {
     getUrl: () => window.location.href,
     onImport: (payload) => {
       postToSidebar(MESSAGES.IMPORT_REVIEW, { records: payload.records, url: payload.url, at: payload.at });
+      // A review carries comments AND proposed edits, and until now only the comments
+      // arrived: the edits landed as a line of text in a list, so the receiver could read
+      // the proposal and never see it. That is the half of the handoff the product exists
+      // for. *User's call, 2026-08-04: apply on import, without asking.*
+      const result = applyImportedEdits(payload.records);
       // Show what landed — a bumped chip count alone is thin feedback for an action
       // that just added a dozen notes to the page.
       changesPopover.close();
       changesPopover.open(changeRecords);
       toolbar.setChipOpen(true);
+      const summary = importSummary(result);
+      if (summary) {
+        showNotice(result.applied ? 'Their changes are on the page' : 'Their comments landed',
+          { detail: summary });
+      }
     },
   });
 
   window.addEventListener('message', handleSidebarMessage);
+  panelFitted = panelFits();
+  window.addEventListener('resize', onViewportResize);
 }
 
-function showPanel() { const c = document.getElementById('awwdits-sidebar-container'); if (c) c.style.display = 'block'; }
+// Below MIN_VIEWPORT the panel would cover the page rather than sit beside it, so it
+// stands down and the rest of awwdits carries on — see panelFit.js. Withholding it
+// silently would read as the extension being broken, so the first time it happens in a
+// stretch, the page says so.
+let narrowToldAt = 0;
+const NARROW_REPEAT_MS = 15000;
+
+function panelFits() { return panelFitsAt(window.innerWidth); }
+
+function tellNarrow() {
+  const now = Date.now();
+  if (now - narrowToldAt < NARROW_REPEAT_MS) return;
+  narrowToldAt = now;
+  showNotice('The panel needs a wider window', { detail: 'Comment and measure still work' });
+}
+
+function showPanel() {
+  const c = document.getElementById('awwdits-sidebar-container');
+  if (!c) return;
+  if (!panelFits()) { c.style.display = 'none'; tellNarrow(); return; }
+  c.style.display = 'block';
+}
 function hidePanel() { const c = document.getElementById('awwdits-sidebar-container'); if (c) c.style.display = 'none'; }
+
+// Crossing the threshold either way is the only thing worth reacting to: resizing from
+// 1400 to 1200 changes nothing about whether the panel fits.
+let panelFitted = true;
+function onViewportResize() {
+  const fits = panelFits();
+  if (fits === panelFitted) return;
+  panelFitted = fits;
+  if (!isOpen) return;
+  if (!fits) { hidePanel(); tellNarrow(); return; }
+  if (getSelectedElement()) showPanel();
+}
 
 // Realization primitives — each puts the page into one concrete mode and lights the
 // matching toolbar pill (committedTool = the realized effective tool). These are driven
@@ -364,6 +413,8 @@ function removeSidebar() {
   closeEditors(); // close the composer but KEEP pins on the page — they persist until reload
   pendingPinFocus = null; // drop any queued pin-focus so it can't misfire on the next open
   window.removeEventListener('message', handleSidebarMessage);
+  window.removeEventListener('resize', onViewportResize);
+  narrowToldAt = 0; // a fresh open should say it again
 }
 
 // A pin click re-enters editing for its element: (re)open the panel, select the
@@ -581,7 +632,9 @@ function handleSidebarMessage(e) {
       if (el && e.data.property) {
         // Convert camelCase → kebab-case so setProperty works correctly
         const kebab = e.data.property.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`);
-        const before = getComputedStyle(el).getPropertyValue(kebab).trim();
+        // Compacted at capture, not at render: `before` travels into the payload and the
+        // text export too, and `#555555` is what a developer would type either way.
+        const before = compactColors(getComputedStyle(el).getPropertyValue(kebab).trim());
         // Measure the rendered box, not the computed property: min-*/max-* clamp
         // the used value, so the property can change while the element does not.
         const axis = kebab === 'height' ? 'height' : 'width';
@@ -607,15 +660,18 @@ function handleSidebarMessage(e) {
     }
     case MESSAGES.APPLY_TEXT: {
       const el = getSelectedElement();
-      // Only leaf elements expose the text field, so this won't drop children.
-      if (el && typeof e.data.value === 'string' && el.children.length === 0) {
-        const before = el.textContent;
-        el.textContent = e.data.value;
-        postToSidebar(MESSAGES.CHANGE_APPLIED, {
-          selector: buildSelector(el), path: buildPath(el), label: buildSelector(el),
-          property: 'text', before, after: e.data.value,
-        });
-      }
+      if (!el || typeof e.data.value !== 'string') break;
+      // Which property to write is `textChannel`'s decision, not this file's — including
+      // its refusal to write `textContent` on an element that has children, which would
+      // delete them.
+      const channel = textChannel(el.tagName.toLowerCase(), e.data.field, el.children.length);
+      if (!channel) break;
+      const before = el[channel] ?? '';
+      el[channel] = e.data.value;
+      postToSidebar(MESSAGES.CHANGE_APPLIED, {
+        selector: buildSelector(el), path: buildPath(el), label: buildSelector(el),
+        property: channel === 'placeholder' ? 'placeholder' : 'text', before, after: e.data.value,
+      });
       break;
     }
     case MESSAGES.RESET_STYLES: {
