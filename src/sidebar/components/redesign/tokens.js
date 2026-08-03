@@ -23,6 +23,10 @@ export const COLOR = {
   surface: 'var(--surface)', // also inputs — they sit raised, not recessed
   surfaceHigh: 'var(--surface-raised)',
   card: 'var(--card)',
+
+  // Box model — data-viz accents, not theme roles (D56)
+  boxMargin: 'var(--box-margin)',
+  boxPadding: 'var(--box-padding)',
   boxFill: 'var(--box-fill)',
 
   // Text (foreground → muted → weak → subtle)

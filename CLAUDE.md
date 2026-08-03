@@ -93,9 +93,20 @@ See [docs/design-context.md](docs/design-context.md).
 
 - Run `npx vitest run` and `npm run build` before calling anything done. Both must pass.
 - Pure logic gets unit tests. DOM code gets manual verification — say plainly which is which.
-- To verify a page-context overlay visually: `npx vite --port 5199`, then a throwaway
-  harness page that imports the real module with `window.chrome` stubbed for
-  `runtime.getURL`. Delete the harness afterwards.
+- **The specimen page is where you look at the panel.** `npx vite --port 5199`, then
+  `/specimens/`. Twelve element types and the edge cases, each as a real DOM element with
+  Inspect and Edit beside it — the shipped components reading it through the real extractor,
+  so it cannot drift from the product without breaking. It is checked in and permanent.
+  Add a specimen when you add a case; never add a fixture, a mock or a re-typed value —
+  even the changed state is derived (`sampleEdits`), because a hand-typed edit list is a
+  fixture that keeps looking right after the property it names is gone.
+  Each specimen carries a **mode diff** (`modeDiff.js`): what only Inspect shows, what only
+  Edit can change, and any section the two spell differently. A difference is not a bug —
+  the box model belongs to Inspect and the fields to Edit — but every one of them should be
+  a difference somebody chose.
+- To verify a **page-context overlay** visually: same server, plus a *throwaway* harness page
+  that imports the real module with `window.chrome` stubbed for `runtime.getURL`. Those stay
+  throwaway — delete them afterwards. The specimen page is the one exception.
 - Match the surrounding comment density. This codebase explains *why*, not *what*.
 
 **Extend, never re-found.** New work joins what is already there — the existing variable
@@ -150,8 +161,18 @@ eight bugs that are corrections rather than additions. Designed and built in Fig
 [docs/audit-awwditing-panel.md](docs/audit-awwditing-panel.md), rules in
 [D51–D56](docs/design-principles.md).
 
-⚠️ **Two Figma pages describe the edit screen and they disagree** — see
-[Q8](docs/open-questions.md). Resolve that before building either.
+**The edit screen** — reworked 2026-08-03 after the audit, and it settled
+[Q8](docs/open-questions.md): the rival `Edit Panel` page was deleted and `Awwditing Panel`
+is now the single description. **One panel, two modes.** The input model is
+[D64–D66](docs/design-principles.md) — one control for anything with four sides, a number is
+changed by dragging it, and a value's size says how dense its context is. The contrast row
+reports and stops ([D63](docs/design-principles.md)). Designed in Figma with six edge cases,
+then built: **all eight phases are in code as of 2026-08-03** and
+[docs/edit-screen-implementation-plan.md](docs/edit-screen-implementation-plan.md) is closed.
+`EditorPanel.jsx` went from 677 lines and seventeen local components to ~300 and four, over a
+tested `editShape.js`. Two decisions came out of building it,
+[D67–D68](docs/design-principles.md). The Family row's Google Fonts request is deliberately
+untouched — the privacy question under it is still open.
 
 ⚠️ **Never actually run.** Everything is verified by unit tests and isolated harnesses;
 the assembled extension has still never been loaded into Chrome, and it is now on `main`.
@@ -168,6 +189,8 @@ the assembled extension has still never been loaded into Chrome, and it is now o
 | [docs/open-questions.md](docs/open-questions.md) | Unresolved, ranked by damage |
 | [docs/tasks.md](docs/tasks.md) | Now / Next / Done — plus the Figma handoff |
 | [docs/panel-implementation-plan.md](docs/panel-implementation-plan.md) | The changes panel, design → code. Phased, with the open decisions called out |
+| [docs/edit-screen-implementation-plan.md](docs/edit-screen-implementation-plan.md) | The Edit screen, design → code. Eight phases; `editShape.js` first, mirroring `inspectShape.js` |
+| [docs/audit-awwditing-panel.md](docs/audit-awwditing-panel.md) | The panel audit — A/B/C findings, the legibility ruling, what is still open |
 | [docs/audit-awwditing-panel.md](docs/audit-awwditing-panel.md) | The awwditing panel audit. Findings A–D, the *Legibility* ruling, and what is still open. Partly superseded inline — read the banner |
 | [docs/awwditing-implementation-plan.md](docs/awwditing-implementation-plan.md) | The awwditing screen, design → code. Inspect only; Edit is [Q8](docs/open-questions.md) |
 | [docs/session-log.md](docs/session-log.md) | Timestamped trail |
@@ -183,8 +206,16 @@ Key modules:
 | `src/sidebar/notes/recordOps.js` | Pure ops on the note list; `mergeReview` is the import |
 | `src/sidebar/notes/panelRow.js` | `rowShape` — what fills a row's gutter (D39) and whether scope is offered (D17) |
 | `src/sidebar/notes/reviewPayload.js` | The `AWWDITS/2:` wire format |
+| `src/sidebar/inspect/inspectShape.js` | What Inspect is shaped like. The panel renders it and decides nothing (D19, D51, D52) |
+| `src/sidebar/edit/editShape.js` | The same for Edit — sections, rows, units, and whether four sides are linked. **D52 does not apply here:** a control at `0px` is how you add a value |
+| `src/sidebar/edit/scrubStep.js` | The drag arithmetic (D65). Pure, so the wiring in `Field.jsx` is the only untestable part |
+| `src/sidebar/components/Editor/Field.jsx` | One edit control, four kinds. No spacer, truncate never wrap, and only a real select gets a chevron |
+| `src/sidebar/components/Editor/Sides.jsx` | One control for padding, margin and radius (D64). Linked writes the shorthand |
+| `src/utils/helpers/elementText.js` | `hasOwnText` (D54) and `textChannel` — which DOM property a text edit writes, including when to refuse |
 | `src/content/changesPopover.js` | The changes list, sections, unplaced notes. **The only place Copy lives** |
 | `src/content/comment-overlay.js` | Pins and the thread composer |
+| `src/sidebar/notes/importedEdits.js` | What an imported review asks the page to become — the plan, and the summary of what missed (D69) |
+| `src/content/applyImported.js` | Writes that plan. The one path that changes a page on someone else's say-so, so it resolves every element before writing any of them |
 | `src/content/tooltip.js` | The one tooltip system — no native `title=` anywhere |
 | `src/content/dialog.js` | The one modal card — scrim, head, actions, the three button ranks. No `window.confirm` anywhere (D48, D49) |
 | `src/content/overlayTokens.js` | `RAMP` — every colour as an OKLCH triple. The one knob for the engaged state is `chrome/3-engaged` |

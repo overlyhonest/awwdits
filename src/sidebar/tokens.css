@@ -25,7 +25,6 @@
   --surface: #3a3a3d;           /* raised: pills, active tab, secondary button, INPUTS */
   --surface-raised: #45454a;    /* higher/innermost: box-model content */
   --card: #3a3a3d;
-  --box-fill: rgba(255, 255, 255, 0.045); /* box-model padding box — a wash, not a surface */
 
   /* ── Text ── */
   --foreground: #f1f1f3;
@@ -80,6 +79,19 @@
   --success-solid: #34a853;
   --success-foreground: #81c995;
   --success-muted: rgba(52, 168, 83, 0.16);
+
+  /* ── Box-model accents ──
+   * Data-viz, not theme roles: they say "these are the three boxes", nothing about
+   * correctness. Each box carries its colour on three things at once — its dashed
+   * edge, its label and its numbers (D56). Content stays neutral (it is the element
+   * itself) and radius stays neutral on the corners (radius is shape, not spacing).
+   *
+   * The teal is deliberately clear of --success-solid and --info-solid, which mean
+   * *findings* in this system. It is matched to the coral's lightness so neither
+   * number shouts louder than the other. */
+  --box-margin: #f0917d;                  /* the DevTools coral */
+  --box-padding: #6fc5c0;                 /* its cool counterpart */
+  --box-fill: rgba(111, 197, 192, 0.09);  /* the padding box — a wash of its own accent */
 
   /* ── Misc ── */
   --scrollbar: rgba(255, 255, 255, 0.16);

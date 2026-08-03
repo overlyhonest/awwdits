@@ -120,44 +120,66 @@ Foundations: **Primitives 38, Chrome 41, Number 36**, 9 text styles, 5 effect st
 Last audit 2026-08-01: **0 unbound paints, 0 components without a description**, no page
 with overlapping sections.
 
-### Edit Panel — added 2026-08-03
+### Awwditing Panel · Edit — reworked 2026-08-03
 
-The last surface without a Figma page. Built from a 15-finding review of `EditorPanel.jsx`
-(the review artifact carries the findings and the before/after). **8 components**, page
-`Edit Panel`, same Component / Parts / Edge cases structure.
+An earlier `Edit Panel` page was built, rejected and deleted — it modelled Edit as its own
+surface. The kept direction is **one panel, two modes** (`Awwditing Panel`,
+`Mode=Inspect | Mode=Edit`). **Inspect is settled and was not touched.** Everything below is
+Edit only, and every part extends what already existed.
 
-| Component | Fixes |
+**The input model.** One control for anything with four sides; a struck original wherever a
+value changed; sections that collapse and carry their row count; border width beside border
+colour. **Edit went 1,270px → 984px.**
+
+| Change | Where |
 | --- | --- |
-| `Edit Panel` | The assembled screen — three sections, corners moved out of Layout |
-| `Edit Panel/Field` | Numeric · Text · Colour · Select × Rest · Hover, `Modified` + `Focused` |
-| `Edit Panel/Field Row` | One 88px label column (`space/label-col`) — the panel had three |
-| `Edit Panel/Section Header` | `Changed=Yes` carries the per-section count |
-| `Edit Panel/Notice` | Inert · Blocked · Contrast — why an edit did not do what you expected |
-| `Edit Panel/Box Model` | Padding on four labelled sides; corners and W/H removed |
-| `Edit Panel/Header` | Reset exists only when something has been changed (D17) |
-| `Edit Panel/Stepper Button` | 24×16 — the shipped control was 16×13 |
+| `Awwditing/Sides` — **new**. One value while the sides match, four when they don't | Parts |
+| `Awwditing/Field` — added `was` + `Modified` | extended |
+| `Awwditing/Section Header` — added chevron, changed dot, row count | extended, all default OFF |
+| `Awwditing/Panel Header` — added `showReset` / `resetLabel` | extended, default OFF |
 
-New: `Icon/Chevron Up` · `Icon/Chevron Down` · `Icon/Check` · `Icon/Link`; variables
-`space/label-col` `size/field-h` `size/stepper` `size/stepper-h` `radius/field`
-`space/field-gap` `space/row-gap` `text/label` `border/on-colour`; text style `Data/13`.
+Every addition defaults **off**, so Inspect renders exactly as before.
 
-**Decided in review:** a changed field shows its **original struck through** beside the new
-value — the panel proposes a change, so it should show the change. The rail is the fallback
-where both will not fit, which is always the colour rows. W and H are ordinary rows, not the
-centre of the padding cross.
+`Awwditing/Cross` is now **unused** — `Sides` replaced it. Kept, not deleted: it is the record
+of the nine-field cross that audit A3 was written about. Delete it deliberately or not at all.
 
-**Reverted during the build:** a `surface/input` variable was added, then removed — it
-aliased `chrome/3-engaged` exactly, and two names for one colour is the drift that killed
-`--surface-recess`. Fields bind to `surface/engaged`.
+**Six edge cases drawn** (`Edge cases · not components`): every section touched · every side
+split · everything collapsed · values longer than the field · big and negative numbers ·
+a passing contrast.
 
-**Found by drawing the edge cases:**
+**Field sizing — fixed 2026-08-03 after review:**
 
-- The field **value wrapped instead of truncating**, so a long font family spilled out of a
-  32px field. Now `TRUNCATE` / `maxLines 1` on both `value` and `was`.
-- A blocked edit puts **three numbers in one row** — was 300, asked for 400, actually 320 —
-  because the field shows the request, not the used value. See the decision below.
-- `resize()` silently resets auto-layout sizing modes. It clipped the panel, the notices and
-  the box model before it was caught. Set sizing **after** resize.
+- `Awwditing/Field` had a **`spacer` frame** between value and stepper. With a hugging value
+  it overflowed any field under ~196px — two Size fields side by side get 90px each, and the
+  stepper was pushed outside its own control. The spacer is gone; **the value fills and
+  truncates** instead.
+- **A field that sits two-up uses `Data/13`.** Full-width fields keep `Data/16` — the value
+  you came to read. Size was `Data/16` in a 90px field and could not show `149px`.
+- **Split sides have no stepper.** A split field is 73px; a 12px stepper plus its gap left
+  23px for the value. A stepper that small was never a usable target — dragging the value and
+  the arrow keys are the real controls, and the linked field keeps its stepper.
+- `Icon/Link` and `Icon/Check` were drawn **stroked**; both have filled Tabler variants and
+  now use them. A 2px stroke scaled 24→12 is ~1px of mush. Chevrons stay outline —
+  `filled/chevron-up` does not exist, and a stepper needs its pair to match.
+
+**Still truncating, drawn on purpose:**
+
+- A **four-digit size** (`1440px`) in a half-width field loses its unit → `1440…`.
+- A **colour value sharing a row** with border width → `#C418…`.
+
+**Found by drawing them:**
+
+- **A changed colour truncates to `#8A…`.** The swatch has already spent the row, so a struck
+  hex says nothing. A colour should show its **old swatch** beside the new one. *Not built —
+  it is a decision.*
+- **A collapsed section's chevron still points down.** `Awwditing/Section Header` needs a
+  collapsed chevron; rotation cannot be overridden in an instance, so it needs either an
+  `Icon/Chevron Right` or an instance-swap property.
+- Split-side values had to drop to `Data/13` — at `Data/16` the stepper clipped. That is
+  consistent with the size rule: four numbers in a grid is the dense case.
+
+Audit 2026-08-03: **15 components, 0 without a description, 0 section overlaps.** The 12
+unbound paints are all swatch/chip fills — a literal page colour, which must never be tokenised.
 
 ### Still to design
 
@@ -170,7 +192,9 @@ implying the others are absent, and adding one would have forced every existing 
 re-point. Controls that are instances (the trash) sit in a wrapper frame that can hold the
 ring.
 
-**Next is code.** See [panel-implementation-plan.md](panel-implementation-plan.md).
+**Next is code.** The changes panel: [panel-implementation-plan.md](panel-implementation-plan.md).
+The Edit screen: [edit-screen-implementation-plan.md](edit-screen-implementation-plan.md) —
+eight phases, `editShape.js` first, blocked only on the Google Fonts question.
 
 ### Not a design task — a product decision
 
@@ -225,14 +249,41 @@ ring.
 
 ## Now
 
-- [ ] **Resolve the two edit-screen designs before either is built** — see
-      [Q8](open-questions.md). `Edit Panel` (`109:77`) and `Awwditing Panel` (`135:77`)
-      describe the same surface and disagree about whether radius corners and W/H belong in
-      the padding cross. **Blocked on one check first:** the `Edit Panel` page holds a single
-      pasted image and no components (verified 2026-08-03 15:26), so confirm whether its
-      Handoff entry above describes intent, another file, or work in flight.
-      *Done looks like:* one page is the edit screen, the other is archived or deleted, and a
-      `D` entry says which call won and why. — added 2026-08-03
+- [ ] **Decide the changed-colour marker.** A changed colour truncates to `#8A…` — the swatch
+      has already spent the row, so the struck hex says nothing. Proposal: show the **old
+      swatch** beside the new one. *Done looks like:* a call, and if it is yes,
+      `Awwditing/Field` `Kind=Colour` carries a second swatch behind the `Modified` boolean.
+      Drawn on the "Every section touched" specimen. — added 2026-08-03
+
+- [x] **Give a collapsed section its own chevron.** ~~It still points down when closed.~~
+      **Closed in code 2026-08-03** ([D68](design-principles.md)): one glyph rotated −90° on
+      the 120ms state curve, so the rotation itself is the motion that explains what happened
+      and no second icon joins the set. *Still open in Figma* — the instance cannot rotate, so
+      `Awwditing/Section Header` needs an `Icon/Chevron Right` or an instance-swap to match
+      what ships. — added 2026-08-03
+
+- [ ] **Delete the empty `Edit Panel` Figma page** (`109:77`, zero children). An empty page
+      with that name reads as a second source of truth beside `Awwditing Panel`.
+      *Done looks like:* the page is gone and [Q8](open-questions.md)'s closing note is
+      amended to say so. — added 2026-08-03
+
+
+- [x] **Resolve the two edit-screen designs before either is built** — **done**, see
+      [Q8](open-questions.md). `Edit Panel` was deleted; `Awwditing Panel` (`135:77`) is the
+      single description, and the input model it carries is [D64–D66](design-principles.md).
+      — added 2026-08-03
+
+- [x] **Implement the Edit screen in code** — **done 2026-08-03**, all eight phases of
+      [edit-screen-implementation-plan.md](edit-screen-implementation-plan.md).
+      `edit/editShape.js` (38 tests) and `edit/scrubStep.js` (17 tests) are the tested spine;
+      `Field.jsx` and `Sides.jsx` replaced nine of `EditorPanel.jsx`'s seventeen local
+      components and the file went 677 lines → ~300. Direct manipulation, the struck original,
+      collapsible sections carrying their counts, border width beside border colour, Reset in
+      the header, and the four code-only findings (B5/D4, D1, D2, D3) all landed. 500 tests
+      and the build pass; every specimen was checked in a throwaway harness
+      ([D20](design-principles.md)). Two new rules: [D67–D68](design-principles.md).
+      **Never loaded into Chrome** — the drag, the collapse and the native colour picker are
+      verified in a harness, not in the extension. — added 2026-08-03
 
 - [ ] **Implement the awwditing screen (Inspect) in code** — plan written:
       [awwditing-implementation-plan.md](awwditing-implementation-plan.md). Six phases, and
@@ -407,3 +458,26 @@ ring.
 - [x] Redesign the changes empty state — added 2026-07-31, done 2026-07-31
 - [x] Migrate every native `title=` to the designed tooltip; add a detail line
       — added 2026-07-31, done 2026-07-31
+
+- [ ] **Decide whether a dense field should mark its change more loudly.** [D67](design-principles.md)
+      drops the struck original on a split side and a two-up field, because at 73–90px it
+      ellipsises to `1.` and reads as a broken number. Today the section dot plus a hover
+      carries it. *Done looks like:* either that stands, or a marker small enough to fit —
+      and if the latter, `Awwditing/Field` gains it behind `Modified` at `Data/13`.
+      — added 2026-08-03, found by building the Edit screen
+
+- [ ] **Inspect says "Color", Edit says "Colour".** Found the hour the specimen page existed,
+      which is the whole argument for it — the two headers were never on screen together
+      before. `SectionHeader`'s own comment says a section is named identically in both modes.
+      The Figma calls it Colour. *Done looks like:* one spelling, in `inspectShape.js`,
+      `editShape.js` and both Figma pages. — added 2026-08-04
+
+- [x] **Imported edits reach the page** — **done 2026-08-04** ([D69](design-principles.md)).
+      A pasted review used to land its comments as pins and its edits as a line of text, so
+      the receiver could read a proposal and never see it. `notes/importedEdits.js` (pure,
+      12 tests) turns records into a plan; `content/applyImported.js` writes it, resolving
+      every element before touching any of them. Unanchorable edits are counted and named in
+      a pill — *"7 changes applied to 4 elements · 2 changes could not be placed"* — never
+      guessed at. `injectGoogleFont` is deliberately not on this path. Verified in a
+      throwaway harness against real DOM, including the refusal to write `textContent` over
+      an element with children. — added 2026-08-04

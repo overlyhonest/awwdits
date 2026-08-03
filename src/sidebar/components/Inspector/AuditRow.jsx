@@ -34,7 +34,7 @@ export function ContrastGlyph({ text, bg }) {
 // ── Right-side markers ───────────────────────────────────────────────────────
 export function StrayFlag({ label = 'stray' }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: FONT.mono, fontSize: 11, fontWeight: 600, color: COLOR.warning, lineHeight: '14px' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: FONT.mono, fontSize: 12, fontWeight: 500, color: COLOR.warning, lineHeight: '16px' }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: COLOR.warningSolid, flexShrink: 0 }} />
       {label}
     </span>
@@ -42,7 +42,7 @@ export function StrayFlag({ label = 'stray' }) {
 }
 export function Pill({ label, fg, bg }) {
   return (
-    <span style={{ padding: '2px 6px', borderRadius: 4, fontFamily: FONT.mono, fontSize: 11, fontWeight: 600, lineHeight: '14px', color: fg, background: bg, whiteSpace: 'nowrap' }}>
+    <span style={{ padding: '2px 6px', borderRadius: 4, fontFamily: FONT.mono, fontSize: 12, fontWeight: 500, lineHeight: 'normal', color: fg, background: bg, whiteSpace: 'nowrap' }}>
       {label}
     </span>
   );

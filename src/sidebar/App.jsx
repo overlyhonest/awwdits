@@ -3,7 +3,7 @@ import { MESSAGES } from '../utils/constants.js';
 import InspectZone from './components/Inspect/InspectZone.jsx';
 import { FONT, COLOR } from './components/redesign/tokens.js';
 import { IconGripVertical, IconPencil, IconCheck, IconMessage, IconCaretRight, XIcon } from './components/redesign/icons.jsx';
-import { upsertEdit, addMessage, editMessage, removeMessage, mergeReview, threadOf, clearEdits, removeEmpty, findRecord, removeEdit, removeRecord, recordKey, setScope, reanchorRecord } from './notes/recordOps.js';
+import { upsertEdit, addMessage, editMessage, removeMessage, mergeReview, threadOf, editsOf, clearEdits, removeEmpty, findRecord, removeEdit, removeRecord, recordKey, setScope, reanchorRecord } from './notes/recordOps.js';
 import { loadNotes, saveNotes } from './notes/notesStorage.js';
 import { numberNotes } from './notes/noteNumbers.js';
 
@@ -160,11 +160,14 @@ function App() {
     return { selector: el.selector, path: el.path || [], label: el.selector };
   }, [selectedElement]);
 
-  const currentThreadCount = (() => {
+  const currentRecord = (() => {
     const t = currentTarget();
-    const rec = t && findRecord(notes, recordKey(t));
-    return threadOf(rec).length;
+    return t ? findRecord(notes, recordKey(t)) : null;
   })();
+  const currentThreadCount = threadOf(currentRecord).length;
+  // What the edit screen struck through, and what Reset would undo. The panel's whole
+  // output is a proposal, so the proposal is visible where it was made.
+  const currentEdits = editsOf(currentRecord);
 
   const handleClearSelection = useCallback(() => {
     setSelectedElement(null);
@@ -191,9 +194,23 @@ function App() {
     postToContent(MESSAGES.APPLY_STYLE, { property, value });
   }, [postToContent]);
 
-  const applyText = useCallback((value) => {
-    postToContent(MESSAGES.APPLY_TEXT, { value });
+  const applyText = useCallback((value, field = 'text') => {
+    postToContent(MESSAGES.APPLY_TEXT, { value, field });
   }, [postToContent]);
+
+  // Reset restores the element, not just the stylesheet. `RESET_STYLES` drops the inline
+  // style attribute, which is every CSS edit — but a text or placeholder edit is not an
+  // inline style and would survive it. Putting the originals back first is what stops
+  // Reset from reporting success while the page keeps the new words, which is the same
+  // silent-no-op failure BlockedNotice exists to prevent.
+  const resetStyles = useCallback(() => {
+    for (const edit of currentEdits) {
+      if (edit.property === 'text' || edit.property === 'placeholder') {
+        postToContent(MESSAGES.APPLY_TEXT, { value: edit.before, field: edit.property });
+      }
+    }
+    postToContent(MESSAGES.RESET_STYLES);
+  }, [currentEdits, postToContent]);
 
   return (
     <div style={{
@@ -257,7 +274,31 @@ function App() {
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+          {/* Reset appears only once there is something to reset (D17) — and it is the
+              only way out of a set of edits without undoing them one field at a time. */}
+          {editMode && currentEdits.length > 0 && (
+            <button
+              onClick={resetStyles}
+              title="Undo every change to this element"
+              className="awd-nav"
+              style={{
+                marginRight: 6,
+                padding: '5px 8px',
+                borderRadius: 6,
+                border: 'none',
+                cursor: 'pointer',
+                background: COLOR.surfaceHigh,
+                color: COLOR.foreground,
+                fontFamily: FONT.sans,
+                fontSize: 11,
+                lineHeight: 1.45,
+                flexShrink: 0,
+              }}
+            >
+              Reset {currentEdits.length}
+            </button>
+          )}
           {/* Commenting is an inspect-screen action — the edit screen keeps only the
               check that leaves it. */}
           {selectedElement && !editMode && (
@@ -321,6 +362,7 @@ function App() {
             onSelectAncestor={selectAncestor}
             onApplyStyle={applyStyle}
             onApplyText={applyText}
+            edits={currentEdits}
             blocked={blocked}
           />
         )}

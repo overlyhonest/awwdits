@@ -1,0 +1,193 @@
+/* The page the specimens live on.
+ *
+ * These are ordinary web-page styles, deliberately unlike awwdits' own: the panel has to
+ * read something it did not author, and a specimen dressed in the product's own tokens
+ * would never test that. Nothing here imports from tokens.css. */
+
+.stage {
+  font-family: "Plus Jakarta Sans", -apple-system, "Segoe UI", sans-serif;
+  color: #1a1a1f;
+  background: #ffffff;
+  padding: 20px;
+  border-radius: 10px;
+  width: 300px;
+  box-sizing: border-box;
+}
+
+.stage * { box-sizing: border-box; }
+
+/* 1 · button.btn-primary — the canonical specimen. Mixed padding, uniform radius. */
+.btn-primary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 18px;
+  margin: 10px;
+  border: 1px solid #c4187a;
+  border-radius: 10px;
+  background: #e6208c;
+  color: #f1f1f3;
+  font: 600 15px/20px "Plus Jakarta Sans", sans-serif;
+  letter-spacing: 0.15px;
+  box-shadow: 0 2px 8px rgba(230, 32, 140, 0.35);
+  overflow: hidden;
+}
+
+/* 2 · article.card — a container that owns no text of its own (D54). */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #e4e4e9;
+  background: #fafafc;
+}
+.card h3 { margin: 0; font-size: 17px; font-weight: 600; }
+
+/* 3 · div.card-grid — a grid container. Gap is the value you came for. */
+.card-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.card-grid > div {
+  padding: 12px;
+  border-radius: 8px;
+  background: #f0f0f4;
+  font-size: 13px;
+}
+
+/* 4 · p.card-body — plain running text, mid-grey. */
+.card-body {
+  margin: 0;
+  color: #5c5c66;
+  font-size: 14px;
+  line-height: 22px;
+  max-width: 40ch;
+}
+
+/* 5 · header.site-header — sticky chrome, position not static. */
+.site-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  background: #14141a;
+  color: #ffffff;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 6 · a.doc-link — an underline that gets no row: you can see it on the page (D52). */
+.doc-link {
+  color: #1a73e8;
+  text-decoration: underline;
+  font-size: 15px;
+}
+
+/* 7 · img.avatar — a round avatar. The preview cannot show the radius. */
+.avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  margin: 0 8px 0 0;
+  object-fit: cover;
+}
+
+/* 8 · svg.icon-search — fill resolves from currentColor. */
+.icon-search { width: 24px; height: 24px; color: #6a6a76; }
+
+/* 9 · input.email — its text lives in value and placeholder (D2). */
+.email {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d6d6dd;
+  border-radius: 8px;
+  font-size: 15px;
+  color: #1a1a1f;
+}
+
+/* 10 · span.eyebrow — the uppercase micro-label the product refuses to draw, on a page
+   that does. Transform is the row that matters: typed or transformed is a different job
+   for a different person. */
+.eyebrow {
+  display: inline-block;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8a8a95;
+}
+
+/* 11 · div.hero — a gradient, which Edit reports as read-only. */
+.hero {
+  padding: 28px 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1a73e8 0%, #e6208c 55%, #f59e0b 100%);
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* 12 · div.modal — a card held at a minimum height it has actually reached, so the
+   "Held by" row is true rather than merely declared. */
+.modal {
+  min-height: 120px;
+  padding: 20px;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 24px 48px -12px rgba(20, 20, 26, 0.28), 0 2px 6px rgba(20, 20, 26, 0.08);
+  border: 1px solid #ececf1;
+  overflow: hidden;
+}
+
+/* ── Edge cases ──────────────────────────────────────────────────────────────────── */
+
+/* Values longer than the field, in four places at once. */
+.overlong {
+  font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, sans-serif;
+  font-size: 15px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: #fafafc;
+  border: 3px double #c4187a;
+  box-shadow: 0 2px 8px rgba(230, 32, 140, 0.35), 0 12px 32px -8px rgba(0, 0, 0, 0.4);
+  overflow: scroll;
+}
+
+/* Every side different, on all three four-sided values at once. */
+.all-split {
+  padding: 10px 18px 14px 6px;
+  margin: 10px 18px 14px 6px;
+  border-radius: 10px 18px 4px 26px;
+  background: #f0f0f4;
+  font-size: 15px;
+}
+
+/* Four digits, and negatives in two units. */
+.big-numbers {
+  width: 1440px;
+  height: 220px;
+  margin: -24px 128px -8px 0;
+  letter-spacing: -0.8px;
+  font-size: 15px;
+  background: #f0f0f4;
+}
+
+/* Contrast that passes, so the row still only reports (D53, D63). */
+.passes {
+  background: #14141a;
+  color: #ffffff;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+/* Nothing set. Inspect drops almost every row; Edit still offers every control, because
+   a control is how you add a value. */
+.bare { font-size: 15px; }

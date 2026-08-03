@@ -5,6 +5,40 @@ Newest first. A trail, not a transcript. Decisions live in
 
 ---
 
+## 2026-08-03 21:25
+
+**Did:** Reviewed the **edit screen** — 15 findings against `EditorPanel.jsx`, delivered as an
+artifact with the shipped and proposed panels side by side. Then reworked it in Figma. A first
+attempt built an `Edit Panel` page as its own surface; **Jaseem rejected it** and kept
+`Awwditing Panel`'s *one panel, two modes*, which **closed [Q8](open-questions.md)** — the
+rival page is now empty. Rebuilt `Mode=Edit` on the kept direction: **1,270px → 984px**.
+
+New `Awwditing/Sides`; extended `Awwditing/Field` (`was` + `Modified`),
+`Awwditing/Section Header` (chevron, dot, count) and `Awwditing/Panel Header` (Reset) — every
+addition defaulting **off**, so Inspect renders untouched. **Six edge cases drawn.**
+`Icon/Link` and `Icon/Check` were stroked and are now the filled Tabler variants;
+`DESIGN_SYSTEM.md`'s chevron note was half wrong and is corrected. Wrote
+[edit-screen-implementation-plan.md](edit-screen-implementation-plan.md).
+
+**Corrected two things I had asserted wrongly.** The Figma file was read as "only the toolbar
+is built" from a `get_metadata` call that returned 6 of 16 pages — a whole plan was written on
+it. And finding 05 claimed the font picker was a silent no-op; **Jaseem was right that it
+works** — `injectGoogleFont()` loads the face. The real problem is that it calls Google, which
+`PRIVACY.md` says never happens.
+
+**Decided:** [D63](design-principles.md) — **the panel shows what is wrong; the user decides
+if and how to fix it.** *Jaseem's call*, striking a proposed "use nearest passing colour"
+button and **overruling audit A5**. [D64](design-principles.md) one control for anything with
+four sides, retiring the box cross. [D65](design-principles.md) a number is changed by
+dragging it; the stepper is the fallback. [D66](design-principles.md) a value's size says how
+dense its context is — two-up is 13, full-width is 16.
+
+**Open:** the changed-**colour** marker (a struck hex truncates to `#8A…`; proposal is the old
+swatch); a collapsed section's chevron still points down; the empty `Edit Panel` page needs
+deleting. **Blocking the Family row:** the Google Fonts request vs `PRIVACY.md:44`.
+
+---
+
 ## 2026-08-03 16:40
 
 **Did:** Wrote down **taste** — the one thing no file held. Every rule up to D56 is bound to

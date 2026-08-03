@@ -9,15 +9,17 @@ import { calculateHealthScore } from '../utils/analyzers/healthScorer.js';
 import { checkContrast } from '../utils/analyzers/contrastChecker.js';
 import { buildSelector } from '../utils/extractors/styleExtractor.js';
 import { buildPath, anchorRef, resolveAnchor } from '../utils/helpers/domPath.js';
-import { hasOwnText } from '../utils/helpers/elementText.js';
+import { hasOwnText, textChannel } from '../utils/helpers/elementText.js';
 import { compactColors } from '../utils/helpers/colorHelpers.js';
 import { initCommentOverlay, setComments, openComposerFor, pulsePin, closeEditors, refreshComposerThread } from './comment-overlay.js';
 import { initToolbar } from './toolbar.js';
 import { computeHeldTool, resolveEffective, commitOnUse } from './toolMode.js';
 import { initChangesPopover } from './changesPopover.js';
 import { initPasteReview } from './pasteReview.js';
-import { showPickHint, hidePickHint } from './pickHint.js';
+import { showPickHint, hidePickHint, showNotice } from './pickHint.js';
 import { formatAll } from '../sidebar/notes/exportNotes.js';
+import { importSummary } from '../sidebar/notes/importedEdits.js';
+import { applyImportedEdits } from './applyImported.js';
 import { appendPayload } from '../sidebar/notes/reviewPayload.js';
 import { recordKey } from '../sidebar/notes/recordOps.js';
 import { COLORS, SHADOW } from './overlayTokens.js';
@@ -142,11 +144,21 @@ function injectSidebar() {
     getUrl: () => window.location.href,
     onImport: (payload) => {
       postToSidebar(MESSAGES.IMPORT_REVIEW, { records: payload.records, url: payload.url, at: payload.at });
+      // A review carries comments AND proposed edits, and until now only the comments
+      // arrived: the edits landed as a line of text in a list, so the receiver could read
+      // the proposal and never see it. That is the half of the handoff the product exists
+      // for. *User's call, 2026-08-04: apply on import, without asking.*
+      const result = applyImportedEdits(payload.records);
       // Show what landed — a bumped chip count alone is thin feedback for an action
       // that just added a dozen notes to the page.
       changesPopover.close();
       changesPopover.open(changeRecords);
       toolbar.setChipOpen(true);
+      const summary = importSummary(result);
+      if (summary) {
+        showNotice(result.applied ? 'Their changes are on the page' : 'Their comments landed',
+          { detail: summary });
+      }
     },
   });
 
@@ -610,15 +622,18 @@ function handleSidebarMessage(e) {
     }
     case MESSAGES.APPLY_TEXT: {
       const el = getSelectedElement();
-      // Only leaf elements expose the text field, so this won't drop children.
-      if (el && typeof e.data.value === 'string' && el.children.length === 0) {
-        const before = el.textContent;
-        el.textContent = e.data.value;
-        postToSidebar(MESSAGES.CHANGE_APPLIED, {
-          selector: buildSelector(el), path: buildPath(el), label: buildSelector(el),
-          property: 'text', before, after: e.data.value,
-        });
-      }
+      if (!el || typeof e.data.value !== 'string') break;
+      // Which property to write is `textChannel`'s decision, not this file's — including
+      // its refusal to write `textContent` on an element that has children, which would
+      // delete them.
+      const channel = textChannel(el.tagName.toLowerCase(), e.data.field, el.children.length);
+      if (!channel) break;
+      const before = el[channel] ?? '';
+      el[channel] = e.data.value;
+      postToSidebar(MESSAGES.CHANGE_APPLIED, {
+        selector: buildSelector(el), path: buildPath(el), label: buildSelector(el),
+        property: channel === 'placeholder' ? 'placeholder' : 'text', before, after: e.data.value,
+      });
       break;
     }
     case MESSAGES.RESET_STYLES: {

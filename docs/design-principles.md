@@ -492,3 +492,103 @@ all, on the grounds that over-systematising this is how a product ends up bland.
 precisely because it is a deliberate absence**, so that nobody later reads the gap as an
 oversight and fills it. The judgement is Jaseem's, case by case, and is not delegable to a
 principle.
+
+**D63 — The panel shows what is wrong. The user decides if and how to fix it.**
+*User's call, 2026-08-03, striking a proposed "Use nearest passing colour" button off the
+contrast notice.* A control that resolves a finding is deciding *which* fix — and a failing
+ratio can be answered by changing the text colour, the background, the weight, or by
+deciding it is acceptable. That judgement belongs to the person reviewing; the product has
+no standing to narrow it. Report the measurement and the verdict, and stop.
+
+**This overrules audit item A5**, which asked for exactly such an action and ranked it
+fourth. Recorded so the action is not re-proposed: if a control feels missing beside a
+verdict, that is the principle working, not a gap. Sits alongside [D22](#) — only measured
+things earn a warning at all.
+
+**D64 — One control for anything with four sides. The box cross is retired.**
+*User's call, 2026-08-03, adopting a proposed rewrite of the edit screen's input model after
+rejecting an earlier one.* Padding, margin and radius are the same shape of problem, and the
+panel had three treatments for it — a nine-field cross, four full rows, and radius hidden
+inside the cross. `Awwditing/Sides` replaces all three: **one value while the sides match,
+four when they do not.** Uniform is the common case, so the common case is one field.
+
+Editing a linked value writes the shorthand, so the change log gets one entry rather than
+four. The nine-field cross showed the same number for two different properties (audit A3) and
+its dashed connectors rendered as 10px stubs; both are gone. Split is two rows of two, and
+**has no stepper** — a split field is 73px, and a 12px stepper left 23px for the value.
+
+This does **not** reverse the earlier call that radius is a layout property belonging to the
+corners of the box. Radius stays in Layout; only the widget carrying it changed.
+
+**D65 — A number is changed by dragging it. The stepper is the fallback, not the route.**
+*User's call, same session.* Drag a value sideways to change it; arrow keys nudge and ⇧
+multiplies by ten. Until now a 22×15px chevron was the **only** way to change padding, which
+is the main thing the edit screen does — the smallest target in the product sitting on its
+most-used action. The toolbar grip already works this way ([D29](#)), so the product already
+speaks it. Steppers stay for people who reach for them; they stop being the only way in.
+
+**D66 — ~~A value's size says how dense its context is~~. One control, one size: every field
+value is `Data/13`.**
+*Reversed by the user, 2026-08-03, the same day it was written.* The original rule made a
+field `Data/16 Medium` at full width and `Data/13` where two fields shared a row. Seen
+rendering rather than reasoned about, that puts **two type sizes in a single column of
+controls** — Size and Radius at 13, Margin and Gap at 16, one under the other — and the size
+ends up describing the layout rather than the value. *"Everything has to be the same, so
+let's do 13."*
+
+`Data/13` is the size that survives every field the panel has: a 73px split side, a 90px
+two-up, and `0 2px 8px #E6208C59` at full width, which at 16 could not be read without
+truncating. What separates a value from the label beside it is **colour, not scale** —
+`text/primary` against `text/label`.
+
+`Data/16 Medium` is not retired; it keeps the contrast ratio, which is a verdict rather than
+a field. The earlier reasoning about *why* Size could not render `149px` was right; the fix
+was one size too few, not a second rule.
+
+**D67 — A struck original is a full-width affordance. A dense field gets a hover and a dot.**
+*Found by building it, 2026-08-03.* [D65](#) puts the value it replaced beside the new one,
+struck through, because the panel's output is a proposal and a proposal has to say what it is
+proposing to change. That works at full width and does not work at 73–90px: `10px` beside a
+struck `8px` ellipsised to **`1.`**, which reads as a broken number rather than as history —
+strictly worse than not drawing it.
+
+So the struck original is drawn only on a full-width field. On a split side or a two-up field,
+the section header's changed dot says *something in here moved*, the hover says what it was,
+and the changes panel has it in full. **A degradation that stays legible beats a complete one
+that does not** ([D51](#)).
+
+**D68 — A collapsed section's chevron points at what it will do.**
+*Closes an open decision left by the Figma build.* The design's `Awwditing/Section Header`
+kept a down chevron in both states, flagged as a gap needing an `Icon/Chevron Right` or an
+instance swap. In code it is one glyph rotated −90°, on the same 120ms curve as every other
+state change ([D60](#)) — so the rotation itself is the motion that explains what happened, and
+no second icon enters the set. `filled/chevron-up` does not exist in Tabler, which is why this
+family stays outline in the first place.
+
+
+**D69 — An imported edit is applied, not just listed. The receiver sees the proposal.**
+*User's call, 2026-08-04, before release.* A review carries two kinds of thing and only one
+of them used to arrive. Comments landed as pins; edits landed as a line of text —
+`padding  8px → 12px` — in a list. The receiver could read the proposal and never see it,
+which is the half of the handoff the product exists for: *"the padding is off here" is not
+actionable* only stops being true once the change is on the screen.
+
+Applying happens **on import, without asking**. That was a decision against the alternative —
+a preview toggle — and the risk was named before it was taken: this is the one path in the
+product that writes to a page on someone else's say-so. Three things hold it:
+
+- **Strict anchoring, no exceptions.** `importedEdits` sets `received: true` on every plan,
+  so the positional lookup and the text-snippet check both apply. An edit whose element
+  cannot be found is **counted and reported, never guessed at** — the governing rule.
+- **Every element is resolved before anything is written.** Resolving as we go would let an
+  early edit change the DOM a later record is still matched against; a text edit breaks the
+  snippet check, so a review could place nine notes and lose the tenth to its own first
+  change.
+- **What did not land is said out loud.** *"7 changes applied to 4 elements · 2 changes could
+  not be placed."* An import that silently applied nine of twelve looks identical to one that
+  applied all twelve.
+
+Reverting is the inline style — `RESET_STYLES` clears an element's, exactly as it does for an
+edit the receiver made themselves. And `injectGoogleFont` is deliberately **not** called on
+this path: it is a network request, and firing it on paste for a family named by someone else
+would open a hole in *nothing leaves the machine* that nobody asked for.

@@ -133,7 +133,7 @@ function InspectEmptyState({ mod = MOD, manualArmed = false, onPickManually, min
                 margin: 0,
                 fontFamily: FONT.mono,
                 fontWeight: 500,
-                fontSize: 11,
+                fontSize: 12,
                 textAlign: 'center',
                 color: COLOR.foregroundLabel,
               }}

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { FONT, COLOR } from '../redesign/tokens.js';
 import { IconDownload } from '../redesign/icons.jsx';
 import { MESSAGES } from '../../../utils/constants.js';
+import { PropRow } from './PropRow.jsx';
 
 function formatBytes(b) {
   if (b == null) return null;
@@ -9,8 +10,6 @@ function formatBytes(b) {
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(2)} KB`;
   return `${(b / (1024 * 1024)).toFixed(2)} MB`;
 }
-
-const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? Math.round(n) : null; };
 
 // Guarded: encodeURIComponent throws a URIError on a lone UTF-16 surrogate, which arbitrary
 // page markup can contain — degrade to no preview rather than crash the render.
@@ -20,21 +19,13 @@ function svgDataUri(markup) {
   catch { return null; }
 }
 
-// A stacked property: muted label over a bright value (per the Figma image design).
-function Prop({ label, value }) {
-  return (
-    <div style={{ paddingBottom: 14 }}>
-      <div style={{ fontFamily: FONT.mono, fontSize: 13, color: COLOR.foregroundLabel, marginBottom: 4, lineHeight: '17px' }}>
-        {label}
-      </div>
-      <div style={{ fontFamily: FONT.mono, fontSize: 16, fontWeight: 500, color: COLOR.foreground, lineHeight: '20px' }}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function ImageSection({ image }) {
+// The one panel that grew. It was hiding the rendered size, the alt text, the radius and
+// the margin — and printing the source file's dimensions as if they were the element's.
+// Now both sizes are stated, rendered first, and the panel draws no conclusion from the
+// pair: a 2× asset is correct on a retina screen, so there is no standard outside the
+// product to judge it against (D53).
+function ImageSection({ section }) {
+  const image = section.image;
   const [fileSize, setFileSize] = useState(null);
   const [previewError, setPreviewError] = useState(false);
   // The real asset URL (img / background) — used for the byte-size fetch + download.
@@ -61,27 +52,34 @@ function ImageSection({ image }) {
 
   if (!image) return null;
 
-  // naturalWidth/Height are numbers (img/svg); renderedWidth/Height are "120px" strings.
-  const w = num(image.naturalWidth) || num(image.renderedWidth);
-  const h = num(image.naturalHeight) || num(image.renderedHeight);
-  const dimensions = w && h ? `${w}×${h} px` : null;
-  const isBg = image.type === 'background-image';
-
   const handleDownload = () => {
     window.parent.postMessage({ type: MESSAGES.DOWNLOAD_IMAGE, imageType: image.type }, '*');
   };
 
+  // File size is fetched, not extracted, so inspectShape cannot know it. It belongs with
+  // the two dimensions rather than after the alt text, which is a different kind of fact.
+  const rows = [...section.rows];
+  const bytes = formatBytes(fileSize);
+  if (bytes) {
+    const altIndex = rows.findIndex((r) => r.key === 'alt');
+    const at = altIndex === -1 ? rows.length : altIndex;
+    rows.splice(at, 0, { key: 'fileSize', label: 'File size', value: bytes });
+  }
+
   return (
-    <div style={{ padding: '2px 16px 16px' }}>
+    <div style={{ padding: '2px 0 16px' }}>
       {/* Preview — checkerboard behind it so transparency reads. Covers every visual type
           (img · background · svg · canvas · video poster); hidden only when nothing is
           resolvable (e.g. a tainted canvas) or the source fails to load. */}
       {previewSrc && !previewError && (
         <div style={{
-          marginBottom: 14,
+          margin: '0 16px 6px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          // A floor as well as a ceiling: a 20px icon in a 288px box letterboxed into a
+          // checkerboard strip, which reads as a broken image rather than a small one.
+          minHeight: 160,
           maxHeight: 200,
           borderRadius: 8,
           overflow: 'hidden',
@@ -104,35 +102,34 @@ function ImageSection({ image }) {
         </div>
       )}
 
-      {fileSize != null && <Prop label="File size" value={formatBytes(fileSize)} />}
-      {dimensions && <Prop label="Dimensions" value={dimensions} />}
-      {isBg && image.backgroundSize && <Prop label="Size" value={image.backgroundSize} />}
-      {isBg && image.backgroundPosition && <Prop label="Position" value={image.backgroundPosition} />}
+      {rows.map((row) => <PropRow key={row.key} label={row.label} value={row.value} />)}
 
-      <button
-        type="button"
-        onClick={handleDownload}
-        className="awd-btn"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          width: '100%',
-          height: 40,
-          padding: '0 16px',
-          borderRadius: 8,
-          background: COLOR.surface,
-          border: `1px solid ${COLOR.borderStrong}`,
-          color: COLOR.foreground,
-          cursor: 'pointer',
-        }}
-      >
-        <IconDownload size={20} stroke={1.75} />
-        <span style={{ fontFamily: FONT.display, fontWeight: 400, fontSize: 13, whiteSpace: 'nowrap' }}>
-          Download Asset
-        </span>
-      </button>
+      <div style={{ padding: '10px 16px 0' }}>
+        <button
+          type="button"
+          onClick={handleDownload}
+          className="awd-btn"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            width: '100%',
+            height: 40,
+            padding: '0 16px',
+            borderRadius: 8,
+            background: COLOR.surface,
+            border: `1px solid ${COLOR.borderStrong}`,
+            color: COLOR.foreground,
+            cursor: 'pointer',
+          }}
+        >
+          <IconDownload size={20} stroke={1.75} />
+          <span style={{ fontFamily: FONT.display, fontWeight: 400, fontSize: 13, whiteSpace: 'nowrap' }}>
+            Download asset
+          </span>
+        </button>
+      </div>
     </div>
   );
 }

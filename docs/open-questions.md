@@ -79,24 +79,17 @@ Raised by the 2026-07-31 panel review.
 
 ## Q8 — Two designs exist for the edit screen, and they contradict each other
 
-**Damage: medium, and it compounds.** Two Figma pages now describe the same surface, from
-two sessions that ran in parallel on 2026-08-03 without seeing each other.
+**RESOLVED 2026-08-03.** *User's call.* The `Edit Panel` page was deleted — "I don't like it,
+it was not in line with what I was planning" — and `Awwditing Panel` (`135:77`) is the single
+description of the edit screen. Verified: page `109:77` now holds **zero children**.
 
-- **`Edit Panel`** (`109:77`) — documented in the Handoff section of
-  [tasks.md](tasks.md) as 8 components, with the calls *corners moved out of Layout*,
-  *W and H are ordinary rows, not the centre of the padding cross*, and a box model with
-  *corners and W/H removed*.
-- **`Awwditing Panel`** (`135:77`) — 14 components, with the padding cross **keeping** the
-  four radius corners and the W/H box in the centre, per the user's explicit call that
-  radius is a layout property and belongs on the corners of the box.
+The kept direction is **one panel, two modes** (`Mode=Inspect | Mode=Edit`), not Edit as its
+own surface. Radius stays a layout property on the corners of the box, per the user's earlier
+call — but the nine-field cross that carried it is gone, replaced by `Awwditing/Sides`
+([D64](design-principles.md)).
 
-Those two cannot both be built. The disagreement is real and worth resolving on the merits
-rather than by whichever is touched next.
-
-**Complicating it:** the `Edit Panel` page currently holds **one pasted image and no
-components** (verified 2026-08-03 15:26). So the tasks.md entry describes intent, a
-different file, or work still in flight — but not what is in `z3wqLduaMvdMsaTZMu9A7J`
-right now. Confirm which before merging anything.
+*The empty `Edit Panel` page is still in the file.* Delete it deliberately — an empty page with
+that name will read as a second source of truth. Tracked in [tasks.md](tasks.md).
 
 ## Q9 — Is the 12px type floor product-wide, or only the awwditing panel?
 

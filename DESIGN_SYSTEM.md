@@ -12,8 +12,7 @@ is dark by construction. Components read them through a thin `var()`-shim,
 [`components/redesign/tokens.js`](src/sidebar/components/redesign/tokens.js)
 (`COLOR.foreground` → `var(--foreground)`), so inline styles stay semantic — no raw hex
 in component code, save a few documented exceptions: the brand mark gradient in
-`InspectEmptyState`, the margin accent in `SpacingSection`, and the native color-input
-default in `EditorPanel`.
+`InspectEmptyState` and the native color-input default in `EditorPanel`.
 
 > Scope note: the **empty-state panel + header + tab bar** are fully on this system
 > (designed in Figma node `2093:1241`). The **data views**
@@ -37,6 +36,16 @@ next to a lighter toolbar.
 | `background` → `--background` | `#2D2D30` | canvas: panel base **and all page-context chrome** |
 | `surface` → `--surface` | `#3A3A3D` | raised: pills, active tab, secondary button, count badge, keycap, **and every input** |
 | `surfaceHigh` → `--surface-raised` | `#45454A` | higher / innermost (box-model content) |
+
+**Box-model accents** — data-viz, not theme roles. They say *these are the three boxes*
+and nothing about correctness, which is why the teal stays clear of `success` and `info`
+([D56](docs/design-principles.md)):
+
+| Token (JS `COLOR.*` → CSS var) | Dark | Use |
+|---|---|---|
+| `boxMargin` → `--box-margin` | `#F0917D` | the margin box: its dashed edge, its label, its numbers |
+| `boxPadding` → `--box-padding` | `#6FC5C0` | the padding box, matched to the coral's lightness |
+| `boxFill` → `--box-fill` | teal @ 9% | the padding box's wash — a wash, not a surface |
 
 **Inputs are raised, not recessed.** An edit-screen field, a dropdown and the comment
 composer's textarea all sit at `--surface` — the same value as a *selected* toolbar tool,
@@ -140,8 +149,13 @@ through [`components/redesign/icons.jsx`](src/sidebar/components/redesign/icons.
 under plain aliases. Pass `size`; icons inherit `currentColor` (filled = `fill`, so
 `stroke` is ignored). Figma sizes: mark `current-location` 24 · button `click` 20 ·
 header `x` 20 · `pencil`/`check` edit. Chevrons (`chevron-left` back,
-`chevron-up`/`down` steppers) and `refresh` (spinner) have no usable filled variant,
-so they stay **outline**.
+`chevron-up`/`down` steppers) and `refresh` (spinner) stay **outline**.
+
+> Checked against Tabler 3.44 on 2026-08-03: `filled/chevron-down` **does** exist —
+> `filled/chevron-up` does not, and neither does a filled `chevron-left` or `refresh`.
+> A stepper needs its pair to match, so the whole chevron family stays outline. The rule
+> is unchanged; only the reason was wrong. Everything else with a filled variant uses it —
+> `link` and `check` were drawn stroked by mistake and were corrected the same day.
 
 ## Interaction states (interface-craft)
 The panel is inline-styled, so `styles.css` state rules use `!important` scoped

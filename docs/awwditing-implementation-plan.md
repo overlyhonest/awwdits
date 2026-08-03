@@ -4,9 +4,11 @@
 (`z3wqLduaMvdMsaTZMu9A7J`, page **`Awwditing Panel`** `135:77`). It is not in code; this is
 the plan to close that gap.
 
-**Scope: the Inspect mode only.** The Edit mode is deliberately out — two Figma pages
-describe it and they contradict each other ([Q8](open-questions.md)), and that is being
-resolved separately. Nothing in this plan touches `EditorPanel.jsx`.
+**Scope: the Inspect mode only.** Nothing in this plan touches `EditorPanel.jsx`.
+[Q8](open-questions.md) — the two contradictory edit-screen designs — was **resolved
+2026-08-03**, and Edit now has its own plan:
+[edit-screen-implementation-plan.md](edit-screen-implementation-plan.md). The two are
+complementary; this one first, since Edit's `editShape.js` mirrors `inspectShape.js`.
 
 Read first: [audit-awwditing-panel.md](audit-awwditing-panel.md) and
 [D51–D56](design-principles.md). The audit's banner matters — section A survives, B1 is
