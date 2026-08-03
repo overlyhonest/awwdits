@@ -16,6 +16,33 @@ to find it again: the CSS selector, a positional DOM path, the text it contained
 
 Dark-only, monochrome, single-surface. See [../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md).
 
+## Taste
+
+What *good* looks like here, as opposed to what is correct. The rulings that came out of
+this are [D57–D62](design-principles.md); this is the standing frame behind them.
+
+**The reference is Teenage Engineering — specifically its wit.** Not its palette, not its
+industrial grid: the part where the surfaces are straight-faced and the character arrives
+somewhere you did not expect, without being announced. Character lives in the corners
+([D57](design-principles.md)), carried by the drawing, the naming and the timing
+([D58](design-principles.md)).
+
+**Reject on sight** — recoiled from before any reasoning about it:
+
+- **Unearned house style.** Uppercase letterspaced micro-labels, decorative eyebrows, a
+  convention nobody asked for. Already ruled on once ([D41](design-principles.md)).
+- **Bouncy motion.** Springs, overshoot, staggered cascades — movement that draws attention
+  to itself instead of explaining a change ([D60](design-principles.md)).
+- **Sad or cute empty states.** Frowning documents, mascots, anything that emotes at you
+  ([D16](design-principles.md)). Distinct from warmth, which is wanted
+  ([D59](design-principles.md)).
+- **Muddy hierarchy.** Three greys where two would do; nothing clearly the thing you came
+  to read. The system already answers this — there is no third text level, by arithmetic.
+- **Unclear IA, overcomplication, cognitive overload.** *Volunteered, unprompted, and the
+  through-line of the whole audit.* It is the same instinct as
+  [D51](design-principles.md) — legibility beats completeness — and the reason the first
+  move on a heavy surface is to cut rows ([D61](design-principles.md)).
+
 ## Personas
 
 **The reviewer** — a designer looking at a page someone else built. Working in a browser,

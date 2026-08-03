@@ -40,6 +40,42 @@ Non-negotiables:
   anything DOM-touching cannot be unit-tested. Every decision a content-script file makes
   should be a call into a tested pure function.
 
+### What good looks like
+
+Written out here rather than linked, because a rule behind a link is a rule that gets
+skipped on a task that looked small. Depth is in
+[design-principles.md](docs/design-principles.md); these ten are the ones that bind.
+
+- **Legibility beats completeness.** Completeness is what DevTools already does better, so
+  every row spent on it spends this product's only advantage (D51).
+- **A row must earn its rent.** No row for a value that is visible on the page or already
+  stated elsewhere in the panel. `none`, `auto`, `0px`, `0em` are defaults, not
+  information (D52).
+- **When a surface feels heavy, cut rows.** Not words, not controls, and not by splitting
+  it across two surfaces — those move the weight instead of removing it (D61).
+- **Judge against an external standard, or state the facts and stop.** WCAG earns a
+  verdict because 4.5:1 is not awwdits' opinion. "This image is too big" is not. The panel
+  may say *off the 4px grid*; it may never say *wrong* (D53).
+- **Character lives in the corners.** Working surfaces stay severe. Empty states, the mark
+  and moments of arrival are where the product is allowed to be someone's (D57).
+- **Wit belongs to the drawing, the naming and the timing — never to the copy.** A joke in
+  a sentence is read on every open and wears out fastest (D58).
+- **The voice is warm; the product is not cute.** Warmth is directed outward at the reader.
+  Cuteness asks the reader to feel something about the product (D59).
+- **Motion explains what changed, then stops.** No spring, no overshoot, no staggered
+  cascade. 100–120ms for state, 260ms for an arrival, one curve (D60).
+- **Sentence case, everywhere.** No uppercase letterspaced micro-labels, no decorative
+  eyebrows, no house style nobody asked for (D41).
+- **An idea earns its place by being good, and there is no test for it.** Deliberately
+  unruled — that judgement is Jaseem's, case by case (D62).
+
+*Extend, never re-found* belongs to this list too; it is written out under
+**How to work on this** below and is not repeated here.
+
+**Reject on sight** — recoiled from before any reasoning: unearned house style · bouncy
+motion · sad or cute empty states · muddy hierarchy · unclear IA · overcomplication ·
+cognitive overload.
+
 ## Who it is for
 
 Two people, and the handoff between them is the product:
@@ -103,6 +139,20 @@ focus, and both dialogs. `src/content/changesPopover.js` is now the intended des
 old one, and [docs/panel-implementation-plan.md](docs/panel-implementation-plan.md) is
 closed. Unreleased, and **still never loaded into Chrome.**
 
+**The awwditing panel** — `src/sidebar/`, the surface that appears when an element is
+selected. Audited 2026-08-03, the first review it has ever had. Its job was written down
+first, and the ruling that came out of it reversed an earlier one the same day:
+**legibility beats completeness** ([D51](docs/design-principles.md)) — completeness is what
+DevTools already does better, so every row spent on it spends the panel's only advantage.
+The result is a subtraction: **127 value rows to 66** across twelve element types, plus
+eight bugs that are corrections rather than additions. Designed and built in Figma
+(page `Awwditing Panel`); **nothing is in code yet.** Findings in
+[docs/audit-awwditing-panel.md](docs/audit-awwditing-panel.md), rules in
+[D51–D56](docs/design-principles.md).
+
+⚠️ **Two Figma pages describe the edit screen and they disagree** — see
+[Q8](docs/open-questions.md). Resolve that before building either.
+
 ⚠️ **Never actually run.** Everything is verified by unit tests and isolated harnesses;
 the assembled extension has still never been loaded into Chrome, and it is now on `main`.
 `chrome.storage` and strict-CSP pages are unexercised. This is the top item in
@@ -118,6 +168,8 @@ the assembled extension has still never been loaded into Chrome, and it is now o
 | [docs/open-questions.md](docs/open-questions.md) | Unresolved, ranked by damage |
 | [docs/tasks.md](docs/tasks.md) | Now / Next / Done — plus the Figma handoff |
 | [docs/panel-implementation-plan.md](docs/panel-implementation-plan.md) | The changes panel, design → code. Phased, with the open decisions called out |
+| [docs/audit-awwditing-panel.md](docs/audit-awwditing-panel.md) | The awwditing panel audit. Findings A–D, the *Legibility* ruling, and what is still open. Partly superseded inline — read the banner |
+| [docs/awwditing-implementation-plan.md](docs/awwditing-implementation-plan.md) | The awwditing screen, design → code. Inspect only; Edit is [Q8](docs/open-questions.md) |
 | [docs/session-log.md](docs/session-log.md) | Timestamped trail |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | Researched-but-unscheduled problems, long form |
 | [docs/superpowers/](docs/superpowers/) | Historical plans + specs, 2026-07-16 → 07-19 |

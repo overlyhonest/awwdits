@@ -120,9 +120,48 @@ Foundations: **Primitives 38, Chrome 41, Number 36**, 9 text styles, 5 effect st
 Last audit 2026-08-01: **0 unbound paints, 0 components without a description**, no page
 with overlapping sections.
 
+### Edit Panel — added 2026-08-03
+
+The last surface without a Figma page. Built from a 15-finding review of `EditorPanel.jsx`
+(the review artifact carries the findings and the before/after). **8 components**, page
+`Edit Panel`, same Component / Parts / Edge cases structure.
+
+| Component | Fixes |
+| --- | --- |
+| `Edit Panel` | The assembled screen — three sections, corners moved out of Layout |
+| `Edit Panel/Field` | Numeric · Text · Colour · Select × Rest · Hover, `Modified` + `Focused` |
+| `Edit Panel/Field Row` | One 88px label column (`space/label-col`) — the panel had three |
+| `Edit Panel/Section Header` | `Changed=Yes` carries the per-section count |
+| `Edit Panel/Notice` | Inert · Blocked · Contrast — why an edit did not do what you expected |
+| `Edit Panel/Box Model` | Padding on four labelled sides; corners and W/H removed |
+| `Edit Panel/Header` | Reset exists only when something has been changed (D17) |
+| `Edit Panel/Stepper Button` | 24×16 — the shipped control was 16×13 |
+
+New: `Icon/Chevron Up` · `Icon/Chevron Down` · `Icon/Check` · `Icon/Link`; variables
+`space/label-col` `size/field-h` `size/stepper` `size/stepper-h` `radius/field`
+`space/field-gap` `space/row-gap` `text/label` `border/on-colour`; text style `Data/13`.
+
+**Decided in review:** a changed field shows its **original struck through** beside the new
+value — the panel proposes a change, so it should show the change. The rail is the fallback
+where both will not fit, which is always the colour rows. W and H are ordinary rows, not the
+centre of the padding cross.
+
+**Reverted during the build:** a `surface/input` variable was added, then removed — it
+aliased `chrome/3-engaged` exactly, and two names for one colour is the drift that killed
+`--surface-recess`. Fields bind to `surface/engaged`.
+
+**Found by drawing the edge cases:**
+
+- The field **value wrapped instead of truncating**, so a long font family spilled out of a
+  32px field. Now `TRUNCATE` / `maxLines 1` on both `value` and `was`.
+- A blocked edit puts **three numbers in one row** — was 300, asked for 400, actually 320 —
+  because the field shows the request, not the used value. See the decision below.
+- `resize()` silently resets auto-layout sizing modes. It clipped the panel, the notices and
+  the box model before it was caught. Set sizing **after** resize.
+
 ### Still to design
 
-**Nothing.** The library is complete: 18 components, every edge case drawn, focus rings wired
+**Nothing.** 26 components across every surface, every edge case drawn, focus rings wired
 to every focusable control, Foundations and Cover current.
 
 Focus is a **boolean per control** (`Focus Import`, `Focus Copy`, `Focus Clear`, `Focus
@@ -134,6 +173,26 @@ ring.
 **Next is code.** See [panel-implementation-plan.md](panel-implementation-plan.md).
 
 ### Not a design task — a product decision
+
+- [ ] **The font picker calls Google, and `PRIVACY.md` says nothing does.**
+      `injectGoogleFont()` in `content-script.js:39` appends a `<link>` to
+      `fonts.googleapis.com` on every `font-family` change. The font loads and the edit
+      works — but `PRIVACY.md:44` says awwdits makes a network request *"in exactly one
+      situation"* (an image HEAD), and `CLAUDE.md` states **nothing leaves the machine,
+      no network calls**. This sends the user's IP and the reviewed page's referrer to a
+      third party. It also fails silently on strict-CSP pages, because that `<link>` is
+      governed by the *page's* policy — the exact trap `overlayTokens.js:236` documents as
+      the reason awwdits vendors its own faces. **Either document the request in
+      `PRIVACY.md` and keep the 50 fonts, or offer only the families the page already
+      loaded.** A Web Store reviewer reads that page. Found 2026-08-03 during the Edit
+      panel review; it predates it.
+
+- [ ] **A blocked edit shows the request, not what the page is doing.** With min-/max-
+      clamping, the row reads *was 300 · now 400* while the notice says the used value is
+      320 — three numbers for one property. Decide whether a blocked field should show the
+      effective value with the request demoted, or keep the request and let the notice
+      carry the truth. Drawn as an edge case on the `Edit Panel` page. Related to the
+      stale-field problem (audit 06).
 
 - [ ] **The import dialog has no pending state.** `parse()` in `pasteReview.js` is async
       because decoding decompresses, and every keystroke re-parses. While a decode is in
@@ -166,6 +225,26 @@ ring.
 
 ## Now
 
+- [ ] **Resolve the two edit-screen designs before either is built** — see
+      [Q8](open-questions.md). `Edit Panel` (`109:77`) and `Awwditing Panel` (`135:77`)
+      describe the same surface and disagree about whether radius corners and W/H belong in
+      the padding cross. **Blocked on one check first:** the `Edit Panel` page holds a single
+      pasted image and no components (verified 2026-08-03 15:26), so confirm whether its
+      Handoff entry above describes intent, another file, or work in flight.
+      *Done looks like:* one page is the edit screen, the other is archived or deleted, and a
+      `D` entry says which call won and why. — added 2026-08-03
+
+- [ ] **Implement the awwditing screen (Inspect) in code** — plan written:
+      [awwditing-implementation-plan.md](awwditing-implementation-plan.md). Six phases, and
+      the spine is a new pure `inspect/inspectShape.js` modelled on `notes/panelRow.js`, so
+      the section-visibility rule ([D52](design-principles.md)) is testable and the
+      Effects condition/content bug cannot recur. 127 value rows to 66 across twelve element
+      types, plus eight corrections. **Edit mode is out of scope** — see
+      [Q8](open-questions.md). *Done looks like:* the four sections render from
+      `inspectShape`, `contrastVerdict` takes the computed grade instead of the bare ratio,
+      `inspectShape.test.js` + tests for `contrastChecker` and `strayDetector` (neither has
+      one today), `npx vitest run` and `npm run build` pass, and the twelve Figma fixtures
+      verified in a browser harness per [D20](design-principles.md). — added 2026-08-03
 
 - [ ] **Reconcile the `*-badge` shades and `Body/11` back into code.** The Figma build
       surfaced three tokens the code has but Figma lacked (`infoBadge`, `warningBadge`,
@@ -187,6 +266,17 @@ ring.
       two ways, import, reply, re-anchor, re-import (must be a no-op), reload (must
       self-heal) — plus tab through the toolbar and confirm the new focus rings appear.
       — added 2026-07-31
+
+      **⚠️ Cannot be automated on Chrome 150 stable (found 2026-08-03).** Four routes tried,
+      all dead: `--load-extension` is silently ignored; adding `--remote-debugging-port`
+      makes no difference; `--enable-unsafe-extension-debugging` with the CDP *pipe*
+      transport makes no difference; and `Extensions.loadUnpacked` **returns an extension id
+      but registers nothing** — the extension never appears in `chrome://extensions-internals`
+      and `chrome.runtime` is absent on its own pages. Turning on `extensions.ui.developer_mode`
+      in a fresh profile does not change it. **By hand through the Chrome UI still works** —
+      only the scripted route is blocked. For an automated pass the browser has to be
+      **Chrome for Testing** (`npx @puppeteer/browsers install chrome@stable`), which is a
+      separate download and a real task, not a flag.
 
 ## Next
 
@@ -213,7 +303,51 @@ ring.
       whether it is worth it, since the popover already shows the list you copied.
       — added 2026-07-31
 
+- [ ] **Build the entrances, or rewrite [D40](design-principles.md) to say they are not
+      built.** Confirmed in a browser 2026-08-03: **there is no entrance motion anywhere in
+      `src/content/`** — no `@keyframes`, no `animation`. The changes popover, the comment
+      composer and both dialogs appear instantly and fully formed. D40 specifies a
+      **three-beat entrance on one easing curve with no overshoot** for the changes-panel
+      empty state, and it reads like a description of the product rather than of the Figma
+      file. The sibling surface already has the recipe — `.awd-empty` in
+      `src/sidebar/styles.css` is 260ms `cubic-bezier(0.23, 1, 0.32, 1)`, fade + 6px rise,
+      reduced-motion guarded. *Done looks like:* either the three beats exist and are
+      reduced-motion guarded, or D40 gains a line saying they are designed and unbuilt.
+      Values are now written down in the Motion section of
+      [../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md). — added 2026-08-03
+
+- [ ] **A copy pass against the warm register ([D59](design-principles.md)).** The voice was
+      only decided on 2026-08-03, so nothing shipped has been written to it. Seen rendering
+      in a browser the same day, the changes-panel empty state reads *"Nothing here yet.
+      Comment on the page, or paste a review someone sent you."* — that is the **dry**
+      register, not the warm one. **Warm is not cute** (D59), and the reject on sad or cute
+      empty states ([D16](design-principles.md)) still stands. *Done looks like:* the empty
+      states, the two dialogs and the tooltips read as one voice, and a specimen of each is
+      on its Figma page. — added 2026-08-03
+
+- [ ] **Decide whether rendered screenshots belong in the repo.** Every design fact here is
+      words about pictures; Figma holds the pictures and cannot be diffed or read from the
+      command line. The 2026-08-03 harness pass produced the first real renders of the
+      toolbar, the empty state and the confirm dialog, and they currently live nowhere.
+      *Done looks like:* either a `docs/screenshots/` convention with a note on when it is
+      refreshed, or a `D` entry saying the Figma file is the only visual record and why.
+      — added 2026-08-03
+
 ## Done
+
+- [x] **Audit the awwditing panel, and design the result** — the surface that appears when an
+      element is selected, never previously reviewed. Twelve element types rendered through
+      the real components at 320px; eight bugs found by drawing rather than reading. Purpose
+      and rules written down as [D51–D56](design-principles.md), findings in
+      [audit-awwditing-panel.md](audit-awwditing-panel.md). The panel's job was established
+      first, which killed three findings before they were written — and one ruling was
+      reversed the same day, which is what turned a list of additions into a subtraction pass.
+      — added 2026-08-03, done 2026-08-03
+- [x] **Build the awwditing panel in Figma** (`z3wqLduaMvdMsaTZMu9A7J`, page `Awwditing
+      Panel` `135:77`) — 14 components, 9 variants across 3 sets, 11 edge-case specimens,
+      every component described. Foundations extended, not re-founded: Primitives 38→41,
+      Chrome 41→46, Number 37→38, text styles 9→12. **Contested — see Q8 before building
+      from it.** — added 2026-08-03, done 2026-08-03
 
 - [x] **Build the Import and Confirm dialogs (Phase 6)** — both surfaces now share one card
       ([D48](design-principles.md)). Import matches all four Figma shapes (empty / invalid /

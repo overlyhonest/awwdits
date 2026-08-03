@@ -157,6 +157,36 @@ The panel is inline-styled, so `styles.css` state rules use `!important` scoped
   `--surface` pill with `foreground` label (no accent).
 - **Rows** `.awd-row`, **breadcrumb** `.awd-crumb`: quiet hover.
 
+## Motion
+
+**Motion explains what changed, then stops** ([D60](docs/design-principles.md)). No spring,
+no overshoot, no staggered cascade — the spring in the empty state *was* the harshness
+([D40](docs/design-principles.md)). These are the values already in the code, not a target:
+
+| | Duration | Curve | Where |
+|---|---|---|---|
+| State change — hover fill, colour | **100–120ms** | `ease` | rows, breadcrumb, every button and chip |
+| Press | **60ms** | `ease` | `transform: scale(0.98)` on discrete buttons |
+| Tooltip in | **130ms** | `ease` | opacity + `translateY(3px)` |
+| Scroll-edge fade | **150ms** | `ease` | the changes list's top/bottom masks |
+| Occasional-surface entrance | **260ms** | `cubic-bezier(0.23, 1, 0.32, 1)` | `.awd-empty` — fade + 6px rise |
+
+**One curve for arrivals.** `cubic-bezier(0.23, 1, 0.32, 1)` is ease-out quint: it decelerates
+hard and never passes its destination. Everything else is plain `ease`, because 120ms is too
+short for a curve to be legible and a named easing there is decoration.
+
+**Frequency sets duration.** A hover happens hundreds of times a session and gets 100ms; an
+empty state is seen on arrival and can afford 260. Nothing in between has earned a number yet.
+
+**Reduced motion is guarded where motion exists** — `.awd-empty` and the tooltip both drop to
+no animation under `prefers-reduced-motion: reduce`. Any new entrance must do the same.
+
+> **Two known gaps.** No page-context overlay animates in at all: the changes popover, the
+> comment composer and the dialogs appear instantly, with no keyframes anywhere in
+> `src/content/`. And [D40](docs/design-principles.md) specifies a **three-beat entrance on
+> one easing curve** for the changes-panel empty state — that is designed in Figma and not
+> in the code. Both are unbuilt intent, not decisions to preserve.
+
 ## The empty-state panel (canonical spec)
 - **Panel:** 16px radius, `background` canvas, 1px `border`.
 - **Header:** fixed **56px**, `padding 0 8px 0 16px`, 1px bottom `border`. Wordmark
@@ -249,6 +279,38 @@ renders synthetic-bold. Only `FONT.mono` has real 500/600.
 
 The 32×32 drag handle lives in the left column outside the iframe, dropped
 `margin-top: 28px` and rounded `8px 0 0 8px` so it clears the rounded corners.
+
+## The awwditing panel (2026-08-03)
+
+`src/sidebar/`, the surface that appears when an element is selected. **Designed in Figma,
+not yet in code** — page `Awwditing Panel` in `z3wqLduaMvdMsaTZMu9A7J`.
+
+**Type floor: 12.** The ramp in this surface is **12 / 13 / 16** and nothing below
+([D55](docs/design-principles.md)). Two styles hold it — `Display/Label 12` for section
+headers and `Data/12 Medium` for the verdict pill. `Data/16 Medium` is the value size: the
+thing you came to read, and the largest text in the panel.
+
+> The floor is **this surface only**. `Data/11`, `Data/11 Medium` and `Body/11` are still
+> used by the Changes Panel and the toolbar — see [Q9](docs/open-questions.md).
+
+The specimen's 17px family name and 35px `Aa` are exempt: they are set in the **inspected
+page's** typeface, not ours.
+
+**The box model is drawn in two accents** ([D56](docs/design-principles.md)). Each box
+carries its colour on its dashed edge, its label and its numbers:
+
+| Box | Token | Note |
+|---|---|---|
+| margin | `illus/margin` → `accent/margin` | Coral, the DevTools convention. A data-viz accent, not a theme role |
+| padding | `illus/padding` → `accent/padding` | Teal, matched to the coral's lightness. Fill is `surface/padding-box` |
+| content | `surface/engaged` | Neutral — it is the element itself, not spacing |
+| radius | `text/label` | Neutral on the corners. Radius is shape, not spacing |
+
+A `0` still recedes to `text/muted` in either box. The teal is deliberately clear of
+`accent/success` and `accent/info`, which mean *findings*.
+
+**`text/success` + `surface/success-muted`** were added to Chrome for the AA Pass verdict —
+the collection had danger and warning pairs but no success.
 
 ## Spacing & radius
 `SPACE = { xs:4, sm:8, md:12, lg:16, xl:24 }` (4px grid). `RADIUS = { xs:2, sm:4,

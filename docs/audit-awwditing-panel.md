@@ -10,6 +10,15 @@ code alone. The harness has been deleted.
 Out of scope by decision: `InspectEmptyState`, `TabBar` and the Health dashboard — all
 unreachable from `App.jsx`, and the user chose to skip them.
 
+> ⚠️ **Partly superseded, same day.** This document was written under the ruling that
+> Inspect is a designer's DevTools and *completeness is the point*. That was reversed later
+> on 2026-08-01: **legibility beats completeness**. The corrections are marked inline below
+> — see B1 (withdrawn), C4 (reversed) and *Not findings* (reopened). The findings in
+> section A survive unchanged; they are about values being **wrong**, not missing.
+>
+> The resulting design is the subtraction pass: twelve element types drawn today-vs-proposed,
+> 127 value rows down to 66.
+
 ---
 
 ## The panel's job (established first, and not previously written down)
@@ -26,10 +35,12 @@ is made of and try a different value — so my feedback is a specific number, no
 | 5 | Try the fix on the real page | Edit |
 | 6 | Have my change recorded without doing anything | Auto-captured `before → after` |
 
-Two calls made during the audit, both the user's:
+Calls made during the audit, all the user's:
 
-- **Inspect is a designer's DevTools — completeness is the point.** Findings that proposed
-  cutting sections were dropped before they were written.
+- ~~**Inspect is a designer's DevTools — completeness is the point.**~~ **Reversed the same
+  day.** Completeness is what DevTools already does better; the panel's advantage is being
+  *easier to read*. See the *Legibility* note at the end of this document. Findings that
+  proposed cutting sections were dropped under the old ruling and are **live again**.
 - **Sub-job 4 is why this isn't DevTools.** DevTools shows `3.12:1`; this says *Fail*.
   That judgement is the reason to open the panel at all — which is what makes A1 below
   the most serious finding in this document.
@@ -146,6 +157,12 @@ Worse, **the corner numbers sit exactly where a box model puts margin.** The top
 outer dashed box reads `10 · 0 · 10` — radius, margin-top, radius — in three greys that are
 hard to tell apart. It parses as a margin row. The bottom reads `10 · 24 · 10`.
 
+> **WITHDRAWN, 2026-08-01.** *User's call.* Radius is a layout property and the corner
+> numbers stay on the box model exactly as they are. The duplication is real but the fix is
+> to drop the **Border** row, not the corners: radius ends up stated twice — spatially on
+> the box, and once as a Layout cell — which is deliberate. The "reads as margin" complaint
+> does not survive the user's answer, and is not being carried forward.
+
 ### B2 — The selector is printed twice, 20px apart
 
 The breadcrumb ends on `.btn-primary`; `ElementSummary` repeats it in the next 40px row.
@@ -222,8 +239,13 @@ currently encodes which component drew it, not how important it is.
 
 `Gradient none · Image none · Size auto · Position 0% 0%` — 152px at `foregroundSubtle`
 (1.6:1). DESIGN_SYSTEM.md already names ghosted absence as a known gap; this is its
-largest instance, and completeness (the agreed purpose) argues for keeping the rows while
-saying nothing argues for keeping them at 1.6:1.
+largest instance.
+
+> **REVERSED, 2026-08-01.** The original recommendation was *keep the rows, lift the
+> colour*, on the reasoning that completeness was the purpose. With legibility ranked
+> first, **the rows go**. `none` and `auto` are not information, and the AA problem
+> disappears with them. The whole Background section is absorbed into **Surface**, which
+> renders only properties that have a value.
 
 ### C5 — Edit's Layout uses two column grids
 
@@ -262,6 +284,71 @@ both neutral. The convention it borrows from colours all three. Half a conventio
 
 Recorded so they are not re-raised:
 
-- *"Cut sections from Inspect."* Purpose is completeness — settled before the audit.
-- *"Make Edit look like Inspect."* The two modes are deliberately different.
+- ~~*"Cut sections from Inspect." Purpose is completeness — settled before the audit.*~~
+  **Reopened and acted on.** Background, Border and Effects merge into one **Surface**
+  section; the CSS-variable list is cut entirely and its tokens move under the values they
+  feed. See *Legibility* below.
+- *"Make Edit look like Inspect."* The two modes are deliberately different. **Still
+  stands** — but see *Still open* below: Edit has not been redesigned at all, so the two
+  now disagree about where things live.
 - *"The empty state / tab bar / Health dashboard are broken."* Unreachable and out of scope.
+
+---
+
+## Legibility — the ruling that reorganised this document
+
+Made 2026-08-01, after the findings above were written. *User's call.*
+
+**The panel's advantage over DevTools is not that it shows more. It is that it is easier to
+read.** Completeness is the thing DevTools already does better; adding rows spends the only
+advantage the panel has.
+
+Three rules follow, and they are what the redesign is built on:
+
+1. **A row must earn its rent.** If a value is visible on the page — `Direction: row`,
+   `Align: center`, a link's underline — or already stated elsewhere in the panel, it does
+   not get a row.
+2. **Show a property only when it has something to say.** `none`, `auto`, `0% 0%`,
+   `Gap: 0px` and `Tracking: 0em` are defaults, not information. A section renders the
+   values that exist — which also means **a section's condition and its content can never
+   drift apart**, the bug Effects has today.
+3. **Judge against an external standard, or state the facts and stop.** Contrast earns a
+   verdict because WCAG is outside the product. Image weight and off-grid spacing have no
+   such standard, so the panel may say *off the 4px grid* but never *wrong*. This is why
+   the image panel shows rendered and source size side by side and draws no conclusion.
+
+**Measured on twelve element types: 127 value rows to 66.** The only panel that grows is
+the image, because today it hides the rendered size, the alt text, the radius and the
+margin. Subtraction was never the goal.
+
+## Further findings, from drawing the other element types
+
+These are not in sections A–C; they surfaced only when panels were drawn for elements
+beyond the button.
+
+- **The colour section invents a text swatch.** `getComputedStyle().color` always resolves,
+  so a card, an input or a modal shows an inherited text colour labelled *text* — with no
+  verdict beside it, because the verdict *is* correctly gated on owning text. Fix: gate the
+  swatch on the same `hasOwnText` check, so it is used in three places instead of two.
+- **A form control has no Typography section at all.** `<input>` has no child nodes, so
+  `hasOwnText` is false — on the element whose entire job is displaying text. The rule needs
+  one clause: `input`, `textarea` and `select` own their text via value or placeholder.
+  This also brings the **placeholder** into reach, which is not extracted today and which
+  [D25a](design-principles.md) has already ruled is text held to a text contrast bar.
+- **An icon's colour is invisible.** Selecting an SVG suppresses the Colour section, the
+  same way it suppresses radius and margin for an avatar. One gate, three symptoms.
+- **A gradient is truncated at 50 characters**, losing colour stops — the same class of bug
+  as the shadow truncated at its first bracket, and copy takes the truncated string too.
+
+## Still open
+
+- **Edit has not been redesigned.** A3, A5, B4, C5 and C6 all stand, and the two modes now
+  disagree about where radius lives and whether Surface exists. This is the next real
+  decision.
+- **States** — no hover, focus, active or disabled can be inspected. Designed, then parked
+  as its own piece of work; resolving a state's cascade by hand is the real cost.
+- **Value provenance** — nothing distinguishes what is set here from what is inherited.
+  Designed, then dropped as density the panel cannot afford.
+- **`z-index`** is not extracted. **`viewBox`** is extracted and should be deleted rather
+  than displayed.
+- **One piece of new copy**, unratified: *"min-height 64px is holding the height."*

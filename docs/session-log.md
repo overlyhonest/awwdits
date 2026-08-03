@@ -5,6 +5,98 @@ Newest first. A trail, not a transcript. Decisions live in
 
 ---
 
+## 2026-08-03 16:40
+
+**Did:** Wrote down **taste** — the one thing no file held. Every rule up to D56 is bound to
+a surface, so a design could satisfy all fifty-six and still be disliked on sight. Elicited by
+interview, three rounds of positions to react to rather than open questions. Result:
+[D57–D62](design-principles.md), a **Taste** section in
+[design-context.md](design-context.md) holding the reference and the reject-on-sight list, and
+a **Motion** section in [../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) built from the values
+already in the code. The reference is **Teenage Engineering, specifically its wit**; character
+lives in the corners; wit belongs to the drawing, the naming and the timing and never to the
+copy; the voice is warm and the product is not cute.
+
+**Then made the rules bind.** Added a **What good looks like** block to
+[../CLAUDE.md](../CLAUDE.md) — ten rules written out as sentences rather than links, because
+CLAUDE.md is the only file read unprompted and a rule behind a link is skipped on a task that
+looked small. *Extend, never re-found* was already written out below and is referenced, not
+repeated.
+
+**Ran the overlay layer in a browser for the first time.** Not the extension — see below —
+but the real modules over a realistic page per [D20](design-principles.md), fonts and all.
+Three surfaces seen rather than described: the toolbar, the changes-panel empty state (the
+D40 miniature, and it is right), and the confirm dialog, which confirms
+[D49](design-principles.md) exactly — **Cancel holds the focus ring and *Clear review* does
+not get the primary fill.** Harness deleted afterwards.
+
+**Found by looking:** there is **no entrance motion anywhere in `src/content/`**, so D40's
+three-beat entrance is a description of the Figma file, not of the product. The empty-state
+copy is in the dry register, not the warm one just decided. And the *Import edits* button is
+11px mono, which puts [Q9](open-questions.md) on a primary button rather than on quiet
+metadata.
+
+**Blocked:** the assembled extension **still cannot be loaded by script.** Chrome 150 stable
+ignores `--load-extension`, and `Extensions.loadUnpacked` returns an id while registering
+nothing. By hand through `chrome://extensions` still works; automating it needs Chrome for
+Testing. Recorded on the existing task in [tasks.md](tasks.md) rather than as a new one.
+
+**Next:** four new items in [tasks.md](tasks.md) — build the entrances or rewrite D40, a copy
+pass against the warm register, and a call on whether screenshots live in the repo.
+
+---
+
+## 2026-08-03 15:26
+
+**Did:** Audited the **awwditing panel** (`src/sidebar/`) — the surface that appears when an
+element is selected. Rendered the real component tree at 320px against twelve element-type
+fixtures rather than reading code, which is how most of it was found. Then designed the
+result and built it in Figma as the page **`Awwditing Panel`** (`135:77`): 14 components,
+9 variants across 3 sets, 11 edge-case specimens, every component described.
+
+**Foundations extended, nothing re-founded** — Primitives 38→41, Chrome 41→46, Number
+37→38, text styles 9→12. New: `accent/margin` + `illus/margin` (the box model's coral was a
+hardcoded hex in `SpacingSection.jsx`), `accent/padding` + `alpha/padding-muted` +
+`illus/padding` + `surface/padding-box`, `text/success` + `surface/success-muted` (Chrome
+had danger and warning pairs but no success), `size/awwditing-w`, and the type styles
+`Data/16 Medium`, `Display/Label 12`, `Data/12 Medium`. Reused `size/field-h`,
+`radius/field`, `space/label-col` and `size/stepper`, which already existed.
+
+**Eight bugs found by drawing, not by reading:** the contrast verdict says *AA Large* where
+the code's own `grade` says *Fail*; the image panel prints the source size as if it were the
+rendered size; the stray flag fires on radius and ignores five off-grid padding values; the
+colour section invents a *text* swatch for elements with no text; a form control gets no
+Typography section at all; an icon's colour is suppressed entirely; the shadow truncates at
+its first bracket and the gradient at 50 characters; and Effects renders neither of the two
+properties that put it on screen.
+
+**Decided:** [D51–D56](design-principles.md). The user's calls, all of them: **legibility
+beats completeness** (D51, reversing a ruling made earlier the same day, which is the
+entry worth reading); a row must earn its rent and only renders when it has something to say
+(D52); judge only against an external standard (D53, killing a proposed *oversized image*
+flag and, with it, the *wrong* wording on the stray flag); the `hasOwnText` gate is wrong for
+form controls (D54); 12 is the type floor (D55); and every box in the box model is drawn in
+its own colour or none is (D56, closing audit C7).
+
+**Corrections the user made to my work, kept as corrections:** radius stays on the box-model
+corners — the finding that they read as margin is **withdrawn**; the contrast row's padding
+went 8→16; the specimen's `Aa` 30→35; and the Layout cells and Typography metrics were
+bunching on two different rhythms, now one 136px two-column grid.
+
+**Open:** **Two Figma pages now describe the edit screen and they contradict each other**
+([Q8](open-questions.md)) — `Edit Panel` (`109:77`) says corners leave Layout and W/H become
+ordinary rows; `Awwditing Panel` (`135:77`) keeps the cross. `Edit Panel` currently holds one
+pasted image and no components, so its tasks.md entry does not match the file. Also
+[Q9](open-questions.md): the 12px floor is on one surface only. **None of this is in code**,
+and the extension has still never been loaded into Chrome.
+
+**Process note worth keeping:** this session ran in parallel with another chat in the same
+working directory. It cost a locked Chrome profile, a branch switch underneath me, and
+`docs/audit-awwditing-panel.md` being swept into a commit named for the changes panel. The
+split held only because the two streams stayed in different folders.
+
+---
+
 ## 2026-08-01 (later)
 
 **Did:** Built the changes panel in code — Phases 0–5 of

@@ -361,3 +361,134 @@ It now uses `label`, which reaches 4.01:1 there. **Still short of 4.5**, and inh
 small text on the raised input surface cannot clear AA without a token that does not exist.
 Recorded rather than quietly accepted — if the field ever matters more than it does, the
 fix is a lighter ink, not a lower bar.
+
+## The awwditing panel
+
+Findings and rulings from the 2026-08-01 audit of `src/sidebar/` — the panel that appears
+when an element is selected. See [audit-awwditing-panel.md](audit-awwditing-panel.md).
+
+**D51 — Legibility beats completeness.** *User's call, reversing an earlier one made the
+same day.* The audit began under the ruling that Inspect is "a designer's DevTools —
+completeness is the point", and three findings were dropped on that basis. That is the
+wrong ranking: **completeness is what DevTools already does better, and every row spent on
+it spends the panel's only real advantage.** The earlier call is kept here rather than
+edited away, because the reversal is the useful part — it is what turned a list of
+additions into a subtraction pass. Measured across twelve element types, **127 value rows
+became 66**; the one panel that grew was the image, which had been hiding the rendered
+size, the alt text, the radius and the margin.
+
+**D52 — A row must earn its rent, and only renders when it has something to say.**
+*Follows from [D51](#).* Two halves, both load-bearing:
+
+- If a value is **visible on the page** — `Direction: row`, `Align: center`, a link's
+  underline — or is **already stated elsewhere in the panel**, it does not get a row. This
+  is what removed the duplicate selector, the second and third statements of radius, the
+  repeated font weight, and the background colour printed twice.
+- `none`, `auto`, `0% 0%`, `Gap: 0px` and `Tracking: 0em` are **defaults, not information.**
+  A section renders the values that exist. This is also a correctness rule, not only a
+  density one: **a section whose content is derived from the same list as its visibility
+  condition cannot contradict itself** — which is exactly the bug Effects has today, where
+  it appears *because* `overflow` or `transform` is set and then displays neither.
+
+**D53 — Judge against an external standard, or state the facts and stop.** *User's call,
+against a proposal to flag oversized images.* Contrast earns a verdict because **WCAG is a
+standard outside the product** — 4.5:1 is not awwdits' opinion. Image weight has no such
+standard: a 2× asset is correct on a retina screen and an art-directed crop may be
+deliberately large, so the panel shows rendered and source size side by side and draws no
+conclusion. This also settles the stray-value flag: an off-grid number is a fact about a
+4px grid, so the panel may say *off the 4px grid* but **never *wrong***.
+
+**D54 — "Owns a direct text node" is the wrong test for a form control.** An `<input>` has
+no child nodes, so `hasOwnText` is false and both Typography and Contrast are suppressed —
+on the element whose entire purpose is displaying text. The rule needs one clause:
+`input`, `textarea` and `select` own their text, via their value or placeholder. The same
+gate should also govern the **text swatch**, which today is drawn for any element with an
+inherited `color` — a card, a modal, an input — showing a text colour with no text and,
+because the verdict *is* correctly gated, no verdict beside it. One check, applied in three
+places instead of one. Placeholder contrast is already ruled on by [D25a](#).
+
+**D55 — 12 is the floor. Nothing in the awwditing panel sets type below it.** *User's call,
+2026-08-03.* The panel had settled at 11px for the breadcrumb, the box-model tags, the
+specimen's weight line, the verdict pill and the read-only note. Below 12 the mono face
+stops being scannable at a glance, which is the panel's only advantage over DevTools
+([D51](#)). Section headers came **down** to 12 in the same pass, so the ramp in this
+surface is now **12 / 13 / 16** and nothing else. Two styles were added to hold the floor
+without losing weight or face: `Display/Label 12` and `Data/12 Medium`.
+
+**Scope: the awwditing panel only.** `Data/11`, `Data/11 Medium` and `Body/11` still exist
+and are still used by the Changes Panel and the toolbar. Whether the floor is product-wide
+is [Q8](open-questions.md) — deliberately not decided here, because raising it everywhere
+re-flows three shipped surfaces.
+
+The two sizes above the ramp — 17 and 35 in the specimen — are the **inspected page's own
+typeface**, not ours. They are a live preview of someone else's type and are exempt by
+definition.
+
+**D56 — Every box in the box model is drawn in its own colour, or none is.** *User's call,
+closing audit finding C7.* Margin was coral and everything else neutral — half a
+convention, which reads as "margin is special" rather than "these are the three boxes".
+Padding now has its own accent (`accent/padding`, a cool teal matched to the coral's
+lightness so neither number shouts louder), and each box carries its colour on **three
+things at once: its dashed edge, its label, and its numbers.**
+
+- **Content stays neutral.** It is the element itself, not spacing around it.
+- **Radius stays neutral on the corners.** Radius is shape, not spacing — the same
+  distinction [A2](audit-awwditing-panel.md) makes when it says the stray-value flag must
+  not fire on it.
+- **A zero still recedes to `text/muted`** whichever box it is in. That rule is untouched;
+  it just has two colours to recede from now.
+
+The teal is deliberately clear of `accent/success` and `accent/info`, which mean *findings*
+in this system. Like `accent/margin`, it is a data-viz accent and not a theme role.
+
+## Taste
+
+Elicited 2026-08-03 by interview, because nothing in this repo said what *good* looks
+like — every ruling above is bound to a surface, so a design could satisfy all fifty-six
+and still be disliked on sight. **Provenance caveat:** these are the user's picks from
+positions that were proposed to them, not statements written cold. The framing was not
+neutral; the choices were.
+
+**D57 — Character lives in the corners.** *User's call.* The working surfaces — the
+awwditing panel, the changes rows, the toolbar — stay severe. Empty states, the mark, and
+moments of arrival are where the product is allowed to be someone's. This is why [D40](#)
+gets a drawn miniature page and the row does not get a flourish; both follow the same rule.
+
+**D58 — Wit belongs to the drawing, the naming and the timing. Never to the copy.**
+*User's call.* The reference is Teenage Engineering, and the part of it wanted here is
+**wit in the details** — straight-faced surfaces with a sense of humour they do not
+announce. It is carried by three things and no others: what is drawn, what things are
+called, and what happens when you act. *Not on this page* is the naming doing it — precise,
+and quietly funny because it is precise. A joke in a sentence is read on every open and
+wears out fastest, which is why copy is excluded.
+
+**D59 — The voice is warm. The product is not cute.** *User's call, and the distinction is
+load-bearing.* Warm is how the reader is addressed: plain, unhurried, willing to say *we*
+and to reassure. Cute is the product performing an emotion at you — a frowning document
+([D16](#)), a mascot, a celebration you did not ask for. **Warmth is directed outward at
+the reader; cuteness asks the reader to feel something about the product.** The first is the
+voice; the second is on the reject-on-sight list in
+[design-context.md](design-context.md). A surface can be warm and severe at once, and most
+of them should be.
+
+**D60 — Motion explains what changed, then stops.** *User's call, choosing against both a
+motionless product and a physical one.* Movement has a job — show what appeared, what moved,
+where you landed — and no licence beyond it. **No spring, no overshoot, no staggered
+cascade**; the spring in the empty state *was* the harshness ([D40](#)). The measured
+values already in the code are the spec — see the Motion section of
+[../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md).
+
+**D61 — When a surface is heavy, cut rows first.** *User's call, over cutting words,
+cutting controls, or splitting to another surface.* The first move is always to remove
+information, not to relabel it or rehouse it. This is the [D51](#) pass generalised: 127
+value rows to 66 was reached by deleting rows, and that is the instrument to reach for
+again. Splitting a surface stays legitimate ([D34](#)) — it is just never the first answer,
+because it preserves the weight and only moves it.
+
+**D62 — An idea earns its place by being good, and there is no test for it.**
+*User's call, against three proposed rules — "only if it teaches", "must survive a hundred
+views", "only where nothing is happening".* All three were rejected in favour of no rule at
+all, on the grounds that over-systematising this is how a product ends up bland. **Recorded
+precisely because it is a deliberate absence**, so that nobody later reads the gap as an
+oversight and fills it. The judgement is Jaseem's, case by case, and is not delegable to a
+principle.

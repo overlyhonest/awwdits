@@ -77,6 +77,44 @@ each comment", and the larger change.
 
 Raised by the 2026-07-31 panel review.
 
+## Q8 — Two designs exist for the edit screen, and they contradict each other
+
+**Damage: medium, and it compounds.** Two Figma pages now describe the same surface, from
+two sessions that ran in parallel on 2026-08-03 without seeing each other.
+
+- **`Edit Panel`** (`109:77`) — documented in the Handoff section of
+  [tasks.md](tasks.md) as 8 components, with the calls *corners moved out of Layout*,
+  *W and H are ordinary rows, not the centre of the padding cross*, and a box model with
+  *corners and W/H removed*.
+- **`Awwditing Panel`** (`135:77`) — 14 components, with the padding cross **keeping** the
+  four radius corners and the W/H box in the centre, per the user's explicit call that
+  radius is a layout property and belongs on the corners of the box.
+
+Those two cannot both be built. The disagreement is real and worth resolving on the merits
+rather than by whichever is touched next.
+
+**Complicating it:** the `Edit Panel` page currently holds **one pasted image and no
+components** (verified 2026-08-03 15:26). So the tasks.md entry describes intent, a
+different file, or work still in flight — but not what is in `z3wqLduaMvdMsaTZMu9A7J`
+right now. Confirm which before merging anything.
+
+## Q9 — Is the 12px type floor product-wide, or only the awwditing panel?
+
+**Damage: low, but it decides three surfaces.** [D55](design-principles.md) put a 12px
+floor on the awwditing panel and added `Display/Label 12` and `Data/12 Medium` to hold it.
+
+`Data/11`, `Data/11 Medium` and `Body/11` are untouched and still used by the Changes Panel
+and the toolbar — so the product now has two floors. Raising it everywhere re-flows shipped
+surfaces (the panel row's address line, the tooltip detail, the toolbar chip count) and is a
+bigger change than it looks. Leaving it split is the drift the token system exists to
+prevent.
+
+*2026-08-03, seen rendering rather than read:* the changes panel's **Import edits** button is
+11px JetBrains Mono — `.awd-ghost` is `SIZE.sm` mono, and `.awd-plain` beside it is the same.
+So the split is not confined to quiet metadata as the paragraph above implies; it reaches a
+**primary button label on the empty state**, which is the first thing a receiver sees. That
+makes the question a little sharper than "low damage", though still not urgent.
+
 ## Q4 — Is `AWWDITS/2:` allowed to change again before release?
 
 **Damage: low now, high after release.** Nothing has shipped, so the format has been
