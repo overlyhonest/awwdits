@@ -17,6 +17,7 @@ import { computeHeldTool, resolveEffective, commitOnUse } from './toolMode.js';
 import { initChangesPopover } from './changesPopover.js';
 import { initPasteReview } from './pasteReview.js';
 import { showPickHint, hidePickHint, showNotice } from './pickHint.js';
+import { panelFitsAt } from './panelFit.js';
 import { formatAll } from '../sidebar/notes/exportNotes.js';
 import { importSummary } from '../sidebar/notes/importedEdits.js';
 import { applyImportedEdits } from './applyImported.js';
@@ -163,10 +164,45 @@ function injectSidebar() {
   });
 
   window.addEventListener('message', handleSidebarMessage);
+  panelFitted = panelFits();
+  window.addEventListener('resize', onViewportResize);
 }
 
-function showPanel() { const c = document.getElementById('awwdits-sidebar-container'); if (c) c.style.display = 'block'; }
+// Below MIN_VIEWPORT the panel would cover the page rather than sit beside it, so it
+// stands down and the rest of awwdits carries on — see panelFit.js. Withholding it
+// silently would read as the extension being broken, so the first time it happens in a
+// stretch, the page says so.
+let narrowToldAt = 0;
+const NARROW_REPEAT_MS = 15000;
+
+function panelFits() { return panelFitsAt(window.innerWidth); }
+
+function tellNarrow() {
+  const now = Date.now();
+  if (now - narrowToldAt < NARROW_REPEAT_MS) return;
+  narrowToldAt = now;
+  showNotice('The panel needs a wider window', { detail: 'Comment and measure still work' });
+}
+
+function showPanel() {
+  const c = document.getElementById('awwdits-sidebar-container');
+  if (!c) return;
+  if (!panelFits()) { c.style.display = 'none'; tellNarrow(); return; }
+  c.style.display = 'block';
+}
 function hidePanel() { const c = document.getElementById('awwdits-sidebar-container'); if (c) c.style.display = 'none'; }
+
+// Crossing the threshold either way is the only thing worth reacting to: resizing from
+// 1400 to 1200 changes nothing about whether the panel fits.
+let panelFitted = true;
+function onViewportResize() {
+  const fits = panelFits();
+  if (fits === panelFitted) return;
+  panelFitted = fits;
+  if (!isOpen) return;
+  if (!fits) { hidePanel(); tellNarrow(); return; }
+  if (getSelectedElement()) showPanel();
+}
 
 // Realization primitives — each puts the page into one concrete mode and lights the
 // matching toolbar pill (committedTool = the realized effective tool). These are driven
@@ -377,6 +413,8 @@ function removeSidebar() {
   closeEditors(); // close the composer but KEEP pins on the page — they persist until reload
   pendingPinFocus = null; // drop any queued pin-focus so it can't misfire on the next open
   window.removeEventListener('message', handleSidebarMessage);
+  window.removeEventListener('resize', onViewportResize);
+  narrowToldAt = 0; // a fresh open should say it again
 }
 
 // A pin click re-enters editing for its element: (re)open the panel, select the
